@@ -1,0 +1,33 @@
+.DEFAULT_GOAL := help
+.PHONY: help install dev test cov lint format typecheck check migrate
+
+help: ## List available targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
+
+install: ## Install dependencies from the lockfile
+	uv sync --locked
+
+dev: ## Run the API with auto-reload on http://localhost:8000
+	uv run fastapi dev app/main.py --host 0.0.0.0 --port 8000
+
+test: ## Run the test suite
+	uv run pytest
+
+cov: ## Run tests with coverage report
+	uv run pytest --cov=app --cov-report=term-missing
+
+lint: ## Lint and check formatting
+	uv run ruff check .
+	uv run ruff format --check .
+
+format: ## Auto-fix lint issues and format code
+	uv run ruff check --fix .
+	uv run ruff format .
+
+typecheck: ## Static type checking
+	uv run mypy app tests
+
+check: lint typecheck test ## Everything CI runs
+
+migrate: ## Apply database migrations
+	uv run alembic upgrade head
