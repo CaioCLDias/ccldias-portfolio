@@ -13,6 +13,14 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
 <template>
   <article class="flex h-full flex-col justify-between rounded-lg border border-surface-line bg-surface-raised p-4 transition-colors hover:border-accent/50">
     <div>
+      <img
+        v-if="project.image_url"
+        :src="project.image_url"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        class="mb-4 aspect-video w-full rounded border border-surface-line object-cover"
+      >
       <h3 class="mb-2 text-xl font-bold text-white">
         {{ project.name }}
       </h3>

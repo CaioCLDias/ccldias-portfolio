@@ -33,8 +33,18 @@ export interface Project {
   details: string
   url: string | null
   repository_url: string | null
+  image_url: string | null
   technologies: string[]
   featured: boolean
+}
+
+export interface MediaItem {
+  id: number
+  url: string
+  width: number
+  height: number
+  size_bytes: number
+  created_at: string
 }
 
 export interface Education {

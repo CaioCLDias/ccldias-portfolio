@@ -34,6 +34,7 @@ export const project = (overrides: Partial<Project> = {}): Project => ({
   details: 'Long text',
   url: 'https://example.com',
   repository_url: null,
+  image_url: null,
   technologies: ['Laravel'],
   featured: true,
   ...overrides,

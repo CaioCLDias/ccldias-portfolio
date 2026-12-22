@@ -73,6 +73,7 @@ onMounted(editor.load)
           v-model="state.fields[field.name]!"
           :field="field"
           :error="fieldErrors.get(field.name)"
+          :class="{ 'sm:col-span-2': field.kind === 'image' }"
         />
       </fieldset>
 

@@ -39,6 +39,11 @@ async function parseBody(response: Response): Promise<unknown> {
   return type.includes('application/json') ? response.json() : undefined
 }
 
+function encodeBody(body: unknown): BodyInit | undefined {
+  if (body === undefined || body instanceof FormData) return body
+  return JSON.stringify(body)
+}
+
 /**
  * The only place that talks to the network. The session lives in the backend's httpOnly cookie;
  * the client only echoes the CSRF cookie in a header on mutations.
@@ -55,7 +60,9 @@ export function createHttpClient(
     accept: string,
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: accept }
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    const body = encodeBody(options.body)
+    // A FormData body sets its own multipart Content-Type (with the boundary).
+    if (typeof body === 'string') headers['Content-Type'] = 'application/json'
     if (method !== 'GET') {
       const csrf = readCsrfToken()
       if (csrf) headers[CSRF_HEADER] = csrf
@@ -67,7 +74,7 @@ export function createHttpClient(
         method,
         headers,
         credentials: 'same-origin',
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body,
         signal: options.signal,
       })
     } catch (error) {

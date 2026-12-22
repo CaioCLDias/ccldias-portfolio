@@ -59,3 +59,19 @@ describe('readCookie', () => {
     expect(readCookie('missing', 'a=1')).toBeUndefined()
   })
 })
+
+describe('multipart uploads', () => {
+  it('sends FormData as is, letting the browser set the multipart boundary', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(respond(201, { id: 1 }))
+    const http = createHttpClient('/api/v1', fetchFn, () => 'tok')
+    const form = new FormData()
+    form.append('file', new File(['x'], 'a.png', { type: 'image/png' }))
+
+    await http.request('POST', '/admin/media', { body: form })
+
+    const init = fetchFn.mock.calls[0]![1]
+    expect(init.body).toBe(form)
+    expect(init.headers['Content-Type']).toBeUndefined()
+    expect(init.headers[CSRF_HEADER]).toBe('tok')
+  })
+})

@@ -18,7 +18,7 @@ _CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 class StorageUnavailableError(ExternalServiceError):
     code = "storage_unavailable"
-    default_message = "The image storage did not answer. Try again in a moment."
+    default_message = "The image storage could not save the file. Try again in a moment."
 
 
 class StorageNotConfiguredError(ServiceUnavailableError):
