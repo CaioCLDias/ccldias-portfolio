@@ -46,12 +46,46 @@ make install
 make dev
 ```
 
+## API
+
+Public, read-only, cacheable (`?lang=pt|en`, falls back to Portuguese per field):
+
+| Method | Path |
+| --- | --- |
+| GET | `/api/v1/profile`, `/api/v1/experiences`, `/api/v1/projects`, `/api/v1/projects/{slug}` |
+| GET | `/api/v1/education`, `/api/v1/certifications`, `/api/v1/skills` |
+| GET | `/api/v1/resume` (everything in one response) |
+| GET | `/api/health` (liveness), `/api/health/ready` (readiness, checks the database) |
+
+Admin (`/api/v1/admin/*`, session cookie + `X-CSRF-Token` header on every mutation):
+
+| Method | Path |
+| --- | --- |
+| POST | `/auth/login` (e-mail, password, TOTP code), `/auth/logout` |
+| GET | `/auth/me` |
+| GET, POST | `/{resource}` for `profile`, `experiences`, `projects`, `education`, `certifications`, `skills` |
+| GET, PUT, DELETE | `/{resource}/{id}` |
+| POST | `/translations/{id}/review` |
+
+Text is saved in the language it was written in; the other language is filled by an LLM in the
+background (`source=machine`, `reviewed=false`) and never overwrites text a human wrote.
+
+### First admin and content
+
+```bash
+cd backend
+make migrate
+uv run python -m app.cli create-admin --email you@example.com   # prints a TOTP QR code
+make seed EMAIL=contact@example.com                              # imports the old site content
+```
+
 ## Quality checks
 
 ```bash
 cd backend
-make check   # ruff lint + format check, mypy (strict), pytest
-make cov     # tests with coverage
+make check     # ruff lint + format check, mypy (strict), pytest
+make cov       # tests with coverage
+make test-db   # also the PostgreSQL integration tests (needs `docker compose up -d db`)
 ```
 
 CI runs the same `make` targets on every pull request, plus a frontend build, Docker image builds and a
@@ -60,7 +94,11 @@ secret scan with gitleaks.
 ## Security
 
 - No secrets in the repository: configuration comes from environment variables only.
-- Production refuses to start with a default or short session secret, or with non-HTTPS CORS origins.
+- Admin sign-in: argon2 password hashing, mandatory TOTP (replay-protected, secret encrypted at rest),
+  server-side sessions in `__Host-` cookies (`HttpOnly`, `Secure`, `SameSite=Strict`), CSRF token on
+  every mutation, login rate limiting and an audit log.
+- One error envelope for every failure; unexpected errors never leak internal details.
+- Production refuses to start with the placeholder encryption key or with non-HTTPS CORS origins.
 - API docs (`/api/docs`, `/api/openapi.json`) are disabled in production.
 - Containers run as non-root users; images contain no build tooling.
 - Pre-commit hooks scan for secrets and private keys before every commit.

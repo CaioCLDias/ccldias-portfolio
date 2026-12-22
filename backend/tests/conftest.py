@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_database_probe
+from app.api.rate_limit import limiter
 from app.core.config import Settings, get_settings
 from app.main import create_app
 
@@ -30,6 +31,7 @@ def database_probe() -> FakeDatabaseProbe:
 
 @pytest.fixture
 def app(settings: Settings, database_probe: FakeDatabaseProbe) -> FastAPI:
+    limiter.reset()
     application = create_app(settings)
     application.dependency_overrides[get_settings] = lambda: settings
     application.dependency_overrides[get_database_probe] = lambda: database_probe
@@ -38,5 +40,6 @@ def app(settings: Settings, database_probe: FakeDatabaseProbe) -> FastAPI:
 
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app, raise_server_exceptions=False) as test_client:
-        yield test_client
+    # https so that Secure (and __Host-) cookies round-trip like in a browser.
+    with TestClient(app, base_url="https://testserver", raise_server_exceptions=False) as c:
+        yield c

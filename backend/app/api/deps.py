@@ -1,14 +1,50 @@
 """Dependency wiring: the only place where concrete implementations are chosen."""
 
+from collections.abc import Callable, Iterator
+from datetime import timedelta
+from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import BackgroundTasks, Depends, Query
+from sqlalchemy.orm import Session
 
+from app.api.background import BackgroundTranslationQueue
 from app.core.config import Settings, get_settings
-from app.core.database import SqlAlchemyDatabaseProbe, get_engine
+from app.core.database import SqlAlchemyDatabaseProbe, get_engine, get_session_factory
+from app.core.security import Argon2PasswordHasher, FernetCipher, PyOtpTotp, new_token
+from app.domain.locale import Locale
+from app.integrations.anthropic_translator import AnthropicTranslator
+from app.models import Certification, Education, Experience, Profile, Skill
+from app.repositories.admin import (
+    SqlAlchemyAdminSessionRepository,
+    SqlAlchemyAdminUserRepository,
+    SqlAlchemyAuditTrail,
+)
+from app.repositories.content import SqlAlchemyContentRepository, SqlAlchemyProjectRepository
+from app.repositories.translations import (
+    SqlAlchemyTranslationRepository,
+    SqlAlchemyTranslationStore,
+)
+from app.services.admin_accounts import AdminAccountService
+from app.services.admin_content import AdminContentDependencies
+from app.services.auth import AuthDependencies, AuthService
 from app.services.health import DatabaseProbe, HealthService
+from app.services.localization import ContentLocalizer
+from app.services.ports import SystemClock
+from app.services.public_content import ContentReaders, PublicContentService
+from app.services.translation import DisabledTranslator, TranslationService, Translator
+from app.services.translation_jobs import TranslationJob, TranslationQueue
+from app.services.translation_review import TranslationReviewService
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_db_session() -> Iterator[Session]:
+    with get_session_factory()() as session:
+        yield session
+
+
+DbSession = Annotated[Session, Depends(get_db_session)]
 
 
 def get_database_probe() -> DatabaseProbe:
@@ -22,4 +58,116 @@ def get_health_service(
     return HealthService(version=settings.app_version, database=database)
 
 
+def get_public_content_service(session: DbSession) -> PublicContentService:
+    readers = ContentReaders(
+        profiles=SqlAlchemyContentRepository(session, Profile, Profile.id),
+        experiences=SqlAlchemyContentRepository(
+            session, Experience, Experience.sort_order, Experience.start_date.desc()
+        ),
+        projects=SqlAlchemyProjectRepository(session),
+        education=SqlAlchemyContentRepository(
+            session, Education, Education.sort_order, Education.start_date.desc()
+        ),
+        certifications=SqlAlchemyContentRepository(
+            session, Certification, Certification.sort_order, Certification.issued_on.desc()
+        ),
+        skills=SqlAlchemyContentRepository(session, Skill, Skill.sort_order, Skill.name),
+    )
+    return PublicContentService(readers, ContentLocalizer(SqlAlchemyTranslationRepository(session)))
+
+
 HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
+PublicContentDep = Annotated[PublicContentService, Depends(get_public_content_service)]
+LocaleQuery = Annotated[Locale, Query(alias="lang", description="Content language.")]
+
+
+@lru_cache
+def _dummy_password_hash() -> str:
+    return Argon2PasswordHasher().hash(new_token())
+
+
+def get_auth_service(session: DbSession, settings: SettingsDep) -> AuthService:
+    deps = AuthDependencies(
+        users=SqlAlchemyAdminUserRepository(session),
+        sessions=SqlAlchemyAdminSessionRepository(session),
+        audit=SqlAlchemyAuditTrail(session),
+        transaction=session,
+        hasher=Argon2PasswordHasher(),
+        cipher=FernetCipher(settings.data_encryption_key.get_secret_value()),
+        totp=PyOtpTotp(),
+        clock=SystemClock(),
+    )
+    return AuthService(
+        deps,
+        session_ttl=timedelta(minutes=settings.session_ttl_minutes),
+        dummy_hash=_dummy_password_hash(),
+    )
+
+
+def build_admin_account_service(session: Session, settings: Settings) -> AdminAccountService:
+    """Also used by the CLI, outside any request."""
+    return AdminAccountService(
+        users=SqlAlchemyAdminUserRepository(session),
+        audit=SqlAlchemyAuditTrail(session),
+        transaction=session,
+        hasher=Argon2PasswordHasher(),
+        cipher=FernetCipher(settings.data_encryption_key.get_secret_value()),
+        totp=PyOtpTotp(),
+    )
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_translator() -> Translator:
+    settings = get_settings()
+    if settings.anthropic_api_key is None:
+        return DisabledTranslator()
+    return AnthropicTranslator(
+        api_key=settings.anthropic_api_key.get_secret_value(),
+        model=settings.translation_model,
+        timeout_seconds=settings.translation_timeout_seconds,
+    )
+
+
+def run_translation_job(job: TranslationJob) -> None:
+    """Runs outside the request, so it opens its own database session."""
+    with get_session_factory()() as session:
+        TranslationService(SqlAlchemyTranslationStore(session), get_translator(), session).run(job)
+
+
+def get_translation_runner() -> Callable[[TranslationJob], None]:
+    return run_translation_job
+
+
+def get_translation_queue(
+    tasks: BackgroundTasks,
+    runner: Annotated[Callable[[TranslationJob], None], Depends(get_translation_runner)],
+) -> TranslationQueue:
+    return BackgroundTranslationQueue(tasks, runner)
+
+
+TranslationQueueDep = Annotated[TranslationQueue, Depends(get_translation_queue)]
+
+
+def get_admin_content_dependencies(
+    session: DbSession, queue: TranslationQueueDep
+) -> AdminContentDependencies:
+    return AdminContentDependencies(
+        translations=SqlAlchemyTranslationStore(session),
+        queue=queue,
+        audit=SqlAlchemyAuditTrail(session),
+        transaction=session,
+    )
+
+
+AdminContentDepsDep = Annotated[AdminContentDependencies, Depends(get_admin_content_dependencies)]
+
+
+def get_translation_review_service(session: DbSession) -> TranslationReviewService:
+    return TranslationReviewService(
+        SqlAlchemyTranslationStore(session), SqlAlchemyAuditTrail(session), session
+    )
+
+
+TranslationReviewDep = Annotated[TranslationReviewService, Depends(get_translation_review_service)]
