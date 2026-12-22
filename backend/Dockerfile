@@ -23,6 +23,7 @@ FROM base AS builder
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
 COPY app ./app
+COPY seed ./seed
 
 # ---- runtime: no uv, no build tools, non-root ----
 FROM python:3.12-slim AS runtime

@@ -1,0 +1,105 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import avatar from '@/assets/images/avatar.webp'
+import AsyncContent from '@/components/AsyncContent.vue'
+import ProjectCard from '@/components/ProjectCard.vue'
+import TimelineList from '@/components/TimelineList.vue'
+import { useDocumentMeta } from '@/composables/useDocumentMeta'
+import { useResume } from '@/composables/useResume'
+import { useTimelines } from '@/composables/useTimelines'
+
+const { t } = useI18n()
+const { resume, error, loading, reload } = useResume()
+const timelines = useTimelines()
+
+const projects = computed(() => {
+  const all = resume.value?.projects ?? []
+  const featured = all.filter((project) => project.featured)
+  return (featured.length ? featured : all).slice(0, 3)
+})
+const experience = computed(() =>
+  timelines.experiences(resume.value?.experiences.slice(0, 3) ?? [], 'summary'),
+)
+
+useDocumentMeta(() => ({
+  description: resume.value
+    ? t('meta.description', { name: resume.value.profile.full_name, headline: resume.value.profile.headline })
+    : undefined,
+}))
+</script>
+
+<template>
+  <AsyncContent
+    :ready="!!resume"
+    :loading="loading"
+    :error="error"
+    @retry="reload"
+  >
+    <template v-if="resume">
+      <section class="flex flex-col-reverse items-center gap-8 md:flex-row md:justify-between">
+        <div>
+          <h1 class="mb-2 text-5xl font-bold">
+            {{ resume.profile.full_name }}
+          </h1>
+          <p class="mb-4 text-xl text-accent">
+            {{ resume.profile.headline }}
+          </p>
+          <p class="text-xl leading-relaxed">
+            {{ resume.profile.summary }}
+          </p>
+        </div>
+        <img
+          :src="resume.profile.avatar_url ?? avatar"
+          :alt="t('home.avatarAlt', { name: resume.profile.full_name })"
+          width="240"
+          height="240"
+          class="h-60 w-60 shrink-0 rounded-full object-cover"
+          fetchpriority="high"
+        >
+      </section>
+
+      <section
+        class="mt-12"
+        aria-labelledby="home-projects"
+      >
+        <h2
+          id="home-projects"
+          class="section-title"
+        >
+          {{ t('home.projects') }}
+        </h2>
+        <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <li
+            v-for="project in projects"
+            :key="project.slug"
+          >
+            <ProjectCard :project="project" />
+          </li>
+        </ul>
+        <RouterLink
+          to="/projects"
+          class="link mt-4 inline-block text-blue-300"
+        >{{ t('home.seeAllProjects') }}</RouterLink>
+      </section>
+
+      <section
+        class="mt-16"
+        aria-labelledby="home-experience"
+      >
+        <h2
+          id="home-experience"
+          class="section-title"
+        >
+          {{ t('home.experience') }}
+        </h2>
+        <TimelineList :entries="experience" />
+        <RouterLink
+          to="/about"
+          class="link inline-block text-blue-300"
+        >{{ t('home.seeMore') }}</RouterLink>
+      </section>
+    </template>
+  </AsyncContent>
+</template>
