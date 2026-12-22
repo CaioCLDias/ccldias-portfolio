@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - postgres-secrets.yaml
   - api-secrets.yaml
+  - media-secrets.yaml # deploy/scripts/seal-media-secret.sh
