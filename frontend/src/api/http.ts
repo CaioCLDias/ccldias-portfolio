@@ -11,6 +11,8 @@ export interface RequestOptions {
 
 export interface HttpClient {
   request<T>(method: Method, path: string, options?: RequestOptions): Promise<T>
+  /** POST that answers with a stream (Server-Sent Events); errors before the stream are ApiErrors. */
+  stream(path: string, options?: RequestOptions): Promise<ReadableStream<Uint8Array>>
 }
 
 export const CSRF_COOKIE = '__Host-csrf'
@@ -46,32 +48,48 @@ export function createHttpClient(
   fetchFn: typeof fetch = (...args) => fetch(...args),
   readCsrfToken: () => string | undefined = () => readCookie(CSRF_COOKIE),
 ): HttpClient {
+  async function send(
+    method: Method,
+    path: string,
+    options: RequestOptions,
+    accept: string,
+  ): Promise<Response> {
+    const headers: Record<string, string> = { Accept: accept }
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    if (method !== 'GET') {
+      const csrf = readCsrfToken()
+      if (csrf) headers[CSRF_HEADER] = csrf
+    }
+
+    let response: Response
+    try {
+      response = await fetchFn(buildUrl(baseUrl, path, options.query), {
+        method,
+        headers,
+        credentials: 'same-origin',
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
+      })
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      throw networkError()
+    }
+    if (!response.ok) {
+      throw toApiError(response.status, await parseBody(response).catch(() => undefined))
+    }
+    return response
+  }
+
   return {
     async request<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
-      const headers: Record<string, string> = { Accept: 'application/json' }
-      if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-      if (method !== 'GET') {
-        const csrf = readCsrfToken()
-        if (csrf) headers[CSRF_HEADER] = csrf
-      }
+      const response = await send(method, path, options, 'application/json')
+      return (await parseBody(response).catch(() => undefined)) as T
+    },
 
-      let response: Response
-      try {
-        response = await fetchFn(buildUrl(baseUrl, path, options.query), {
-          method,
-          headers,
-          credentials: 'same-origin',
-          body: options.body === undefined ? undefined : JSON.stringify(options.body),
-          signal: options.signal,
-        })
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') throw error
-        throw networkError()
-      }
-
-      const body = await parseBody(response).catch(() => undefined)
-      if (!response.ok) throw toApiError(response.status, body)
-      return body as T
+    async stream(path: string, options: RequestOptions = {}): Promise<ReadableStream<Uint8Array>> {
+      const response = await send('POST', path, options, 'text/event-stream')
+      if (!response.body) throw toApiError(response.status, undefined)
+      return response.body
     },
   }
 }

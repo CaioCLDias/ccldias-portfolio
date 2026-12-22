@@ -106,3 +106,31 @@ export interface ContentWrite {
   locale: Locale
   texts: Record<string, string>
 }
+
+export type ChatRole = 'user' | 'assistant'
+
+export interface ChatTurn {
+  role: ChatRole
+  content: string
+}
+
+export interface ChatRequest {
+  question: string
+  history: ChatTurn[]
+}
+
+export interface ChatSource {
+  kind: 'project' | 'experience' | 'resume'
+  label: string
+  ref: string
+}
+
+export type ChatFinish = 'answered' | 'declined' | 'truncated'
+
+export interface ChatDone {
+  finish: ChatFinish
+  decline_reason: string | null
+  sources: ChatSource[]
+}
+
+export type ChatStreamEvent = { type: 'delta'; text: string } | ({ type: 'done' } & ChatDone)
