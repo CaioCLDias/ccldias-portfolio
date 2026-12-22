@@ -28,6 +28,10 @@ spec:
         enabled: true
       kubernetesCRD:
         enabled: false
+    # There is no Service to publish, so Traefik reports the host-local entrypoint as the Ingress
+    # address. Argo CD only marks an Ingress healthy once it has one.
+    additionalArguments:
+      - --providers.kubernetesingress.ingressendpoint.ip=127.0.0.1
     ports:
       web:
         port: 8000
