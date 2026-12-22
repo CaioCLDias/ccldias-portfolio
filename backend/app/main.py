@@ -3,6 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import health
 from app.api.error_handlers import register_error_handlers
+from app.api.rate_limit import limiter
+from app.api.v1 import public as public_v1
+from app.api.v1.admin.router import build_admin_router
 from app.core.config import Settings, get_settings
 
 
@@ -30,6 +33,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(public_v1.router)
+    app.include_router(build_admin_router())
+    app.state.limiter = limiter
     return app
 
 

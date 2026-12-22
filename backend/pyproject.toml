@@ -8,10 +8,12 @@ dependencies = [
     "alembic>=1.20.1",
     "anthropic>=2.24.0",
     "argon2-cffi>=25.1.0",
+    "cryptography>=51.0.1",
     "fastapi[standard]>=0.168.4",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pyotp>=2.12.5",
+    "qrcode>=8.3.1",
     "slowapi>=0.1.10",
     "sqlalchemy>=2",
 ]
@@ -24,6 +26,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
+    "types-qrcode>=8.3.0.20261218",
 ]
 
 [tool.uv]
@@ -52,3 +55,6 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["tests.*"]
 disallow_untyped_decorators = false
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.Cookie"]

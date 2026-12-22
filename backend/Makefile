@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install dev test cov lint format typecheck check migrate
+.PHONY: help install dev test test-db cov lint format typecheck check migrate seed
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -12,6 +12,9 @@ dev: ## Run the API with auto-reload on http://localhost:8000
 
 test: ## Run the test suite
 	uv run pytest
+
+test-db: ## Run all tests, including PostgreSQL integration tests (needs docker compose db)
+	RUN_DB_TESTS=1 DATABASE_URL=postgresql+psycopg://portfolio:portfolio_dev@localhost:5432/portfolio_test uv run pytest --cov=app --cov-report=term-missing
 
 cov: ## Run tests with coverage report
 	uv run pytest --cov=app --cov-report=term-missing
@@ -31,3 +34,6 @@ check: lint typecheck test ## Everything CI runs
 
 migrate: ## Apply database migrations
 	uv run alembic upgrade head
+
+seed: ## Import the old static-site content as Portuguese (EMAIL=public contact e-mail)
+	uv run python -m app.cli seed --email $(EMAIL)

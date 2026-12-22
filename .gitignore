@@ -32,3 +32,6 @@ Thumbs.db
 CLAUDE.md
 .claude/
 docs/prompts/
+
+# Internal plans (infrastructure details)
+docs/plans/

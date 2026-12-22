@@ -1,0 +1,99 @@
+"""Admin input/output schemas. Fixed fields per entity; translatable text travels in `texts`."""
+
+from datetime import date, datetime
+from typing import Annotated, Self
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+
+from app.domain.content import ProjectKind, TranslationSource
+from app.domain.locale import Locale
+
+WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://\S+$", max_length=500)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+Technology = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+SortOrder = Annotated[int, Field(ge=0, le=10_000)]
+TextValue = Annotated[str, StringConstraints(max_length=20_000)]
+
+
+class EntityFields(BaseModel):
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+
+class DateRangeFields(EntityFields):
+    """Shared rule: a period cannot end before it starts. `end_date=None` means ongoing."""
+
+    start_date: date
+    end_date: date | None = None
+
+    @model_validator(mode="after")
+    def _end_not_before_start(self) -> Self:
+        if self.end_date is not None and self.end_date < self.start_date:
+            raise ValueError("end_date must not be before start_date")
+        return self
+
+
+class ProfileFields(EntityFields):
+    full_name: Name
+    email: EmailStr
+    avatar_url: WebUrl | None = None
+    github_url: WebUrl | None = None
+    linkedin_url: WebUrl | None = None
+
+
+class ExperienceFields(DateRangeFields):
+    company: Name
+    technologies: list[Technology] = Field(default_factory=list, max_length=30)
+    sort_order: SortOrder = 0
+
+
+class ProjectFields(EntityFields):
+    slug: Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80)]
+    name: Name
+    kind: ProjectKind
+    url: WebUrl | None = None
+    repository_url: WebUrl | None = None
+    technologies: list[Technology] = Field(default_factory=list, max_length=30)
+    featured: bool = False
+    sort_order: SortOrder = 0
+
+
+class EducationFields(DateRangeFields):
+    institution: Name
+    sort_order: SortOrder = 0
+
+
+class CertificationFields(EntityFields):
+    name: Name
+    issuer: Name
+    issued_on: date
+    credential_url: WebUrl | None = None
+    sort_order: SortOrder = 0
+
+
+class SkillFields(EntityFields):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    sort_order: SortOrder = 0
+
+
+class ContentIn[F: EntityFields](BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fields: F
+    locale: Locale = Field(description="Language the `texts` are written in.")
+    texts: dict[str, TextValue] = Field(default_factory=dict, max_length=10)
+
+
+class TranslationOut(BaseModel):
+    id: int
+    locale: Locale
+    field: str
+    value: str
+    source: TranslationSource
+    reviewed: bool
+    updated_at: datetime | None
+
+
+class ContentOut[F: EntityFields](BaseModel):
+    id: int
+    fields: F
+    translations: list[TranslationOut]

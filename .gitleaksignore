@@ -1,0 +1,2 @@
+# Public dev-only placeholder key (base64 of "dev-only-insecure-key-do-not-use"); production rejects it.
+100597ff90edacef4442d2f5bef4d7a6de72f39d:backend/app/core/config.py:generic-api-key:12

@@ -1,8 +1,10 @@
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.main import create_app
 from tests.conftest import FakeDatabaseProbe
+from tests.test_config import PROD_KEY
 
 
 def test_liveness_returns_ok_and_version(client: TestClient) -> None:
@@ -40,7 +42,9 @@ def test_docs_enabled_outside_production(client: TestClient) -> None:
 
 
 def test_docs_disabled_in_production() -> None:
-    prod = Settings(env="prod", session_secret="x" * 32, cors_origins=["https://ccldias.com"])
+    prod = Settings(
+        env="prod", data_encryption_key=SecretStr(PROD_KEY), cors_origins=["https://ccldias.com"]
+    )
 
     with TestClient(create_app(prod)) as prod_client:
         assert prod_client.get("/api/docs").status_code == 404
