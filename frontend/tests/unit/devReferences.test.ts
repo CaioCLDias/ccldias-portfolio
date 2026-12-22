@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import ApiResponse from '@/components/ApiResponse.vue'
+import CodeAssignment from '@/components/CodeAssignment.vue'
 import SectionTitle from '@/components/SectionTitle.vue'
 import { compactJson, jsonTokens } from '@/utils/json'
 
@@ -35,15 +35,14 @@ describe('jsonTokens', () => {
   })
 })
 
-describe('ApiResponse', () => {
-  it('renders the request and the JSON, hidden from screen readers', () => {
-    const { wrapper } = mountWithPlugins(ApiResponse, {
-      props: { request: '/api/v1/caio', body: { role: 'Backend' } },
+describe('CodeAssignment', () => {
+  it('shows the value as code but gives screen readers the plain text', () => {
+    const { wrapper } = mountWithPlugins(CodeAssignment, {
+      props: { name: 'role', value: ['Backend', 'Tech Lead'], text: 'Backend | Tech Lead' },
     })
 
-    expect(wrapper.attributes('aria-hidden')).toBe('true')
-    expect(wrapper.text()).toContain('GET /api/v1/caio')
-    expect(wrapper.get('pre').text()).toBe('{\n  "role": "Backend"\n}')
+    expect(wrapper.get('[aria-hidden=true]').text()).toBe('role = ["Backend", "Tech Lead"]')
+    expect(wrapper.get('.sr-only').text()).toBe('Backend | Tech Lead')
   })
 })
 

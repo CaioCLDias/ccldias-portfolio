@@ -3,8 +3,8 @@ import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import avatar from '@/assets/images/avatar.webp'
-import ApiResponse from '@/components/ApiResponse.vue'
 import AsyncContent from '@/components/AsyncContent.vue'
+import CodeAssignment from '@/components/CodeAssignment.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import SectionTitle from '@/components/SectionTitle.vue'
 import TimelineList from '@/components/TimelineList.vue'
@@ -27,6 +27,8 @@ const experience = computed(() =>
   timelines.experiences(resume.value?.experiences.slice(0, 3) ?? [], 'summary'),
 )
 
+const firstName = computed(() => resume.value?.profile.full_name.split(' ')[0] ?? '')
+
 // A quiet nod to the trade: the first name, one byte per letter.
 const nameInBinary = computed(() =>
   [...firstName.value]
@@ -34,21 +36,10 @@ const nameInBinary = computed(() =>
     .join(' '),
 )
 
-const firstName = computed(() => resume.value?.profile.full_name.split(' ')[0] ?? '')
-
-// The same profile, as if the portfolio were an API answering about its owner.
-const profileResponse = computed(() => {
-  const data = resume.value
-  if (!data) return {}
-  return {
-    name: data.profile.full_name,
-    role: data.profile.headline.split('|')[0]!.trim(),
-    stack: data.skills.slice(0, 4).map((skill) => skill.name),
-    projects: data.projects.length,
-    github: data.profile.github_url,
-    open_to_questions: true,
-  }
-})
+// The headline's parts ("Backend | Tech Lead | …") read as a list assigned in code.
+const roles = computed(() =>
+  (resume.value?.profile.headline ?? '').split('|').map((part) => part.trim()).filter(Boolean),
+)
 
 useDocumentMeta(() => ({
   description: resume.value
@@ -80,17 +71,15 @@ useDocumentMeta(() => ({
           <h1 class="mb-2 text-5xl font-bold text-gray-50">
             {{ resume.profile.full_name }}
           </h1>
-          <p class="eyebrow mb-4 text-base">
-            {{ resume.profile.headline }}
-          </p>
+          <CodeAssignment
+            name="role"
+            :value="roles"
+            :text="resume.profile.headline"
+            class="mb-4 text-sm sm:text-base"
+          />
           <p class="max-w-prose text-lg leading-relaxed text-gray-300">
             {{ resume.profile.summary }}
           </p>
-          <ApiResponse
-            class="mt-6 max-w-xl"
-            :request="`/api/v1/${firstName.toLowerCase()}`"
-            :body="profileResponse"
-          />
         </div>
         <img
           :src="resume.profile.avatar_url ?? avatar"
