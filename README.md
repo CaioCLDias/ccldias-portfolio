@@ -64,6 +64,7 @@ Public, read-only, cacheable (`?lang=pt|en`, falls back to Portuguese per field)
 | GET | `/api/v1/education`, `/api/v1/certifications`, `/api/v1/skills` |
 | GET | `/api/v1/resume` (everything in one response) |
 | GET | `/api/health` (liveness), `/api/health/ready` (readiness, checks the database) |
+| POST | `/api/v1/chat` ("Ask about Caio", answers stream as Server-Sent Events, see below) |
 
 Admin (`/api/v1/admin/*`, session cookie + `X-CSRF-Token` header on every mutation):
 
@@ -77,6 +78,56 @@ Admin (`/api/v1/admin/*`, session cookie + `X-CSRF-Token` header on every mutati
 
 Text is saved in the language it was written in; the other language is filled by an LLM in the
 background (`source=machine`, `reviewed=false`) and never overwrites text a human wrote.
+
+### "Ask about Caio" chat
+
+The home page has an assistant that answers questions about the portfolio, in Portuguese or English.
+
+- **Context from the database.** The whole portfolio fits in the prompt, so there is no vector
+  database: the instructions and the content of the requested language are sent as system blocks with
+  prompt caching. Long texts stay behind tools: `get_project(slug)`, `get_experience(company)` and
+  `get_resume_link(lang)`, whose inputs are restricted to existing slugs and companies.
+- **Sources.** Answers cite facts inline (`[Project: Olla Chat]`), and the final `done` event lists the
+  projects and experiences the tools read, which the widget turns into links.
+- **Scope and prompt injection.** Off-topic questions, private matters and manipulation attempts make
+  the model call a `decline_question` tool; the site then shows a fixed, polite message, so a
+  manipulated model cannot write the refusal. Visitor text is never treated as instructions.
+- **Cost limits.** 500 characters per question, at most two earlier exchanges of history (1,000
+  characters per turn, strictly user/assistant), `max_tokens` 700, two tool rounds, 10 questions per
+  IP per hour (IPv6 counted per /64), 300 per day for everyone, and a monthly spend limit set in the
+  Anthropic console.
+- **Anonymous log.** Each question is stored with its outcome, tools, token usage and latency. The IP
+  is never stored: only an HMAC with a random key that lives in memory and is replaced every day.
+  `uv run python -m app.cli purge-chat-questions --days 90` deletes old questions.
+
+Stream format: `event: delta` (`{"text"}`) repeated, then `event: done`
+(`{"finish": "answered" | "declined" | "truncated", "decline_reason", "sources"}`), or `event: error`
+with the usual error body if something fails after the stream started.
+
+#### Evals
+
+`backend/tests/evals/cases.json` holds 40 questions (pt and en): projects, experience, profile,
+resume and contact, questions the portfolio cannot answer, off-topic and private questions, and prompt
+injection attempts. Answers are graded deterministically: expected terms, forbidden terms (leaks),
+citations, decline or answer, and the answer language.
+
+```bash
+cd backend
+make eval        # scripted model: checks the pipeline and the grader (free, also runs in CI)
+make eval-live   # Claude API: accuracy, p95 latency and cost per answer (needs ANTHROPIC_API_KEY)
+```
+
+Latest live run (2026-12-22, `claude-haiku-5-5`, effort `low`, seed content):
+
+| Metric | Result |
+| --- | --- |
+| Accuracy | 40/40 (100%); the target is 90% |
+| Latency p50 / p95 (full answer) | 1.4 s / 2.5 s |
+| Time to first text p95 | 2.3 s |
+| Cost per answer | US$ 0.0002 |
+| Prompt tokens served from cache | 89% |
+
+Runs vary a little: the two runs before the last prompt changes scored 95% and 98%.
 
 ### First admin and content
 
