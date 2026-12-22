@@ -13,14 +13,15 @@ bilingual (EN/PT) content managed from an admin area, LLM-assisted translation, 
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic |
 | Database | PostgreSQL 17 |
 | Tooling | uv, Ruff, mypy, pytest, ESLint, vue-tsc, Vitest, Playwright |
-| Delivery | Docker, GitHub Actions, GitHub Container Registry, k3s |
+| Delivery | Docker, GitHub Actions, GitHub Container Registry, k3s, Argo CD (GitOps), Traefik, Sealed Secrets |
+| Edge | Cloudflare (proxy, WAF, Access), Caddy |
 
 ## Repository layout
 
 ```
 backend/    FastAPI application
 frontend/   Vue application (public site in pt/en and the /admin area)
-deploy/     Kubernetes manifests and reverse-proxy config
+deploy/     kustomize manifests (k8s/), cluster add-ons (platform/), Argo CD apps (argocd/), Caddy site
 docs/       Architecture and planning notes
 ```
 
@@ -157,6 +158,29 @@ npm run test:e2e   # Playwright against a real API on a disposable *_test databa
 
 CI runs the same commands on every pull request, plus Docker image builds and a secret scan with gitleaks.
 
+## Deployment
+
+Releases are GitOps: pushing a `vX.Y.Z` tag runs the release pipeline, and Argo CD, running inside the
+cluster, applies what the pipeline commits. GitHub Actions never connects to the server.
+
+```
+tag vX.Y.Z → tests → images (api, web) → Trivy scan → approval (production environment)
+           → commit the new tags to deploy/k8s/overlays/prod → Argo CD sync
+             (migration job → rolling update → smoke-test job)
+           → health check until /api/health reports the new version
+           → automatic rollback commit if it does not → GitHub Release with the changelog
+```
+
+- Reusable workflows: `_build-image.yml` (build, scan before push, push) and `_deploy.yml` (GitOps
+  deploy with health check and rollback), used by `release.yml` and the manual `rollback.yml`.
+- Single-node k3s on a VPS: `api` (2 replicas), `web` (nginx), `postgres` (StatefulSet with a daily
+  `pg_dump` CronJob), shared Redis for rate limits, default-deny NetworkPolicies, non-root read-only
+  containers with resource limits.
+- Cloudflare in front; the host's Caddy accepts only Cloudflare (IP allowlist and Authenticated Origin
+  Pulls) and forwards to Traefik on `127.0.0.1:8081`.
+
+Operations (deploy, rollback, restore, secret rotation, first-time setup): [docs/runbook.md](docs/runbook.md).
+
 ## Security
 
 - No secrets in the repository: configuration comes from environment variables only.
@@ -168,7 +192,9 @@ CI runs the same commands on every pull request, plus Docker image builds and a 
   lazy-loaded bundle.
 - Production refuses to start with the placeholder encryption key or with non-HTTPS CORS origins.
 - API docs (`/api/docs`, `/api/openapi.json`) are disabled in production.
-- Containers run as non-root users; images contain no build tooling.
+- Containers run as non-root users with read-only filesystems; images contain no build tooling and
+  are scanned with Trivy before they are pushed.
+- Production secrets are Sealed Secrets: only the controller inside the cluster can decrypt them.
 - Pre-commit hooks scan for secrets and private keys before every commit.
 
 ## License
