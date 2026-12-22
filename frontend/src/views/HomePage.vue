@@ -3,8 +3,10 @@ import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import avatar from '@/assets/images/avatar.webp'
+import ApiResponse from '@/components/ApiResponse.vue'
 import AsyncContent from '@/components/AsyncContent.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
+import SectionTitle from '@/components/SectionTitle.vue'
 import TimelineList from '@/components/TimelineList.vue'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
 import { useResume } from '@/composables/useResume'
@@ -27,10 +29,26 @@ const experience = computed(() =>
 
 // A quiet nod to the trade: the first name, one byte per letter.
 const nameInBinary = computed(() =>
-  [...(resume.value?.profile.full_name.split(' ')[0] ?? '')]
+  [...firstName.value]
     .map((char) => char.charCodeAt(0).toString(2).padStart(8, '0'))
     .join(' '),
 )
+
+const firstName = computed(() => resume.value?.profile.full_name.split(' ')[0] ?? '')
+
+// The same profile, as if the portfolio were an API answering about its owner.
+const profileResponse = computed(() => {
+  const data = resume.value
+  if (!data) return {}
+  return {
+    name: data.profile.full_name,
+    role: data.profile.headline.split('|')[0]!.trim(),
+    stack: data.skills.slice(0, 4).map((skill) => skill.name),
+    projects: data.projects.length,
+    github: data.profile.github_url,
+    open_to_questions: true,
+  }
+})
 
 useDocumentMeta(() => ({
   description: resume.value
@@ -68,6 +86,11 @@ useDocumentMeta(() => ({
           <p class="max-w-prose text-lg leading-relaxed text-gray-300">
             {{ resume.profile.summary }}
           </p>
+          <ApiResponse
+            class="mt-6 max-w-xl"
+            :request="`/api/v1/${firstName.toLowerCase()}`"
+            :body="profileResponse"
+          />
         </div>
         <img
           :src="resume.profile.avatar_url ?? avatar"
@@ -85,12 +108,12 @@ useDocumentMeta(() => ({
         class="mt-12"
         aria-labelledby="home-projects"
       >
-        <h2
+        <SectionTitle
           id="home-projects"
-          class="section-title"
+          code="@featured"
         >
           {{ t('home.projects') }}
-        </h2>
+        </SectionTitle>
         <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <li
             v-for="project in projects"
@@ -109,12 +132,12 @@ useDocumentMeta(() => ({
         class="mt-16"
         aria-labelledby="home-experience"
       >
-        <h2
+        <SectionTitle
           id="home-experience"
-          class="section-title"
+          code="def experience():"
         >
           {{ t('home.experience') }}
-        </h2>
+        </SectionTitle>
         <TimelineList :entries="experience" />
         <RouterLink
           to="/about"

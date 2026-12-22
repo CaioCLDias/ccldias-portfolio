@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 
 import AsyncContent from '@/components/AsyncContent.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
+import SectionTitle from '@/components/SectionTitle.vue'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
 import { useResume } from '@/composables/useResume'
 
@@ -20,9 +21,13 @@ useDocumentMeta(() => ({ title: t('projects.title') }))
     @retry="reload"
   >
     <section v-if="resume">
-      <h1 class="mb-8 text-5xl font-bold">
+      <SectionTitle
+        level="h1"
+        code="@app.get(&quot;/projects&quot;)"
+        class="mb-8"
+      >
         {{ t('projects.title') }}
-      </h1>
+      </SectionTitle>
       <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <li
           v-for="project in resume.projects"

@@ -51,13 +51,6 @@
   .admin-input {
     @apply w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 placeholder-gray-500 focus:border-accent;
   }
-  .section-title {
-    @apply mb-4 text-3xl font-bold text-gray-50;
-  }
-  .section-title::before {
-    @apply mr-2 font-mono text-xl font-normal text-accent;
-    content: '//';
-  }
 }
 
 @keyframes blink {
