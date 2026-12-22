@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import illustration from '@/assets/images/about.webp'
 import AsyncContent from '@/components/AsyncContent.vue'
 import ProseText from '@/components/ProseText.vue'
+import SectionTitle from '@/components/SectionTitle.vue'
 import TimelineList from '@/components/TimelineList.vue'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
 import { useResume } from '@/composables/useResume'
@@ -33,9 +34,13 @@ useDocumentMeta(() => ({ title: t('about.title'), description: resume.value?.pro
       v-if="resume"
       class="mx-auto max-w-3xl"
     >
-      <h1 class="mb-8 text-4xl font-bold">
+      <SectionTitle
+        level="h1"
+        code="class About(Engineer):"
+        class="mb-8"
+      >
         {{ t('about.title') }}
-      </h1>
+      </SectionTitle>
       <div class="flow-root">
         <img
           :src="illustration"
@@ -51,15 +56,21 @@ useDocumentMeta(() => ({ title: t('about.title'), description: resume.value?.pro
         />
       </div>
 
-      <h2 class="mb-4 mt-12 text-4xl font-bold">
+      <SectionTitle
+        code="def experience(self):"
+        class="mt-12"
+      >
         {{ t('about.experience') }}
-      </h2>
+      </SectionTitle>
       <TimelineList :entries="experience" />
 
       <template v-if="education.length">
-        <h2 class="mb-4 mt-12 text-4xl font-bold">
+        <SectionTitle
+          code="def education(self):"
+          class="mt-12"
+        >
           {{ t('about.education') }}
-        </h2>
+        </SectionTitle>
         <TimelineList :entries="education" />
       </template>
     </article>
