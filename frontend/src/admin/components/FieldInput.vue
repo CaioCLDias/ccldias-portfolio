@@ -6,6 +6,8 @@ import type { FieldValue } from '@/api/types'
 
 import type { FieldDef } from '../resources'
 
+import ImagePicker from './ImagePicker.vue'
+
 const props = defineProps<{ field: FieldDef; id: string; error?: string }>()
 const model = defineModel<FieldValue>({ required: true })
 const { t } = useI18n()
@@ -24,6 +26,10 @@ const textValue = computed({
   set: (value: string) => (model.value = props.field.kind === 'number' ? Number(value) : value),
 })
 const describedBy = computed(() => (props.error ? `${props.id}-error` : undefined))
+const imageUrl = computed({
+  get: () => (typeof model.value === 'string' ? model.value : null),
+  set: (value: string | null) => (model.value = value),
+})
 </script>
 
 <template>
@@ -81,6 +87,12 @@ const describedBy = computed(() => (props.error ? `${props.id}-error` : undefine
           {{ t('admin.editor.listHint') }}
         </p>
       </template>
+      <ImagePicker
+        v-else-if="field.kind === 'image'"
+        :id="id"
+        v-model="imageUrl"
+        :described-by="describedBy"
+      />
       <input
         v-else
         :id="id"

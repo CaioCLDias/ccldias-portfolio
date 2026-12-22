@@ -41,6 +41,12 @@ useDocumentMeta(() => ({ title: project.value?.name, description: project.value?
       <p class="mb-6 text-xl">
         {{ project.description }}
       </p>
+      <img
+        v-if="project.image_url"
+        :src="project.image_url"
+        :alt="t('projects.imageAlt', { name: project.name })"
+        class="mb-8 max-h-[32rem] w-full rounded-lg border border-surface-line bg-surface-raised object-contain"
+      >
       <ProseText
         v-if="project.details"
         :text="project.details"

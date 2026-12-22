@@ -2,7 +2,7 @@
  * The admin screens are generated from this table, mirroring the backend's field schemas and
  * TRANSLATABLE_FIELDS. Adding a content type means adding an entry here, not a new page.
  */
-export type FieldKind = 'text' | 'email' | 'url' | 'date' | 'number' | 'boolean' | 'select' | 'list'
+export type FieldKind = 'text' | 'email' | 'url' | 'date' | 'number' | 'boolean' | 'select' | 'list' | 'image'
 
 export interface FieldDef {
   name: string
@@ -36,7 +36,7 @@ export const RESOURCES: readonly ResourceDef[] = [
     fields: [
       { name: 'full_name', kind: 'text', required: true },
       { name: 'email', kind: 'email', required: true },
-      { name: 'avatar_url', kind: 'url' },
+      { name: 'avatar_url', kind: 'image' },
       { name: 'github_url', kind: 'url' },
       { name: 'linkedin_url', kind: 'url' },
     ],
@@ -70,6 +70,7 @@ export const RESOURCES: readonly ResourceDef[] = [
       { name: 'kind', kind: 'select', required: true, options: ['personal', 'work'] },
       { name: 'url', kind: 'url' },
       { name: 'repository_url', kind: 'url' },
+      { name: 'image_url', kind: 'image' },
       { name: 'technologies', kind: 'list' },
       { name: 'featured', kind: 'boolean' },
       sortOrder,
