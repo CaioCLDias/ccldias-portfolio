@@ -17,7 +17,7 @@ const pt: Messages = {
     seeMore: 'Histórico completo de experiência',
     avatarAlt: 'Foto de {name}',
   },
-  about: { title: 'Sobre mim', experience: 'Experiência', education: 'Educação' },
+  about: { title: 'Sobre mim', experience: 'Experiência', education: 'Educação', illustrationAlt: 'Ilustração de {name}' },
   projects: {
     title: 'Projetos',
     site: 'Site',

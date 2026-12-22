@@ -15,7 +15,7 @@ const en = {
     seeMore: 'Full experience history',
     avatarAlt: 'Photo of {name}',
   },
-  about: { title: 'About me', experience: 'Experience', education: 'Education' },
+  about: { title: 'About me', experience: 'Experience', education: 'Education', illustrationAlt: 'Illustration of {name}' },
   projects: {
     title: 'Projects',
     site: 'Website',
