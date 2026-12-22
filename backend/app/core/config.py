@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 Environment = Literal["dev", "test", "prod"]
 
 # base64 of "dev-only-insecure-key-do-not-use": a valid Fernet key that production rejects.
-_DEV_ENCRYPTION_KEY = "ZGV2LW9ubHktaW5zZWN1cmUta2V5LWRvLW5vdC11c2U="  # noqa: S105
+_DEV_ENCRYPTION_KEY = "ZGV2LW9ubHktaW5zZWN1cmUta2V5LWRvLW5vdC11c2U="  # noqa: S105  # gitleaks:allow (public dev-only placeholder)
 
 
 class Settings(BaseSettings):
