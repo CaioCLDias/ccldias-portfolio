@@ -1,7 +1,8 @@
 """Admin input/output schemas. Fixed fields per entity; translatable text travels in `texts`."""
 
+from collections.abc import Mapping
 from datetime import date, datetime
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
@@ -17,6 +18,11 @@ TextValue = Annotated[str, StringConstraints(max_length=20_000)]
 
 class EntityFields(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    @classmethod
+    def validated(cls, data: Mapping[str, Any]) -> dict[str, Any]:
+        """The fields after the same rules the admin API applies; raises ValidationError."""
+        return cls.model_validate(data).model_dump()
 
 
 class DateRangeFields(EntityFields):

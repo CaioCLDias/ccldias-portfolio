@@ -89,7 +89,9 @@ def seed(args: argparse.Namespace) -> None:
     with get_session_factory()() as session:
         targets = {
             r.entity_type: SeedTarget(
-                SqlAlchemyContentRepository(session, r.model, *r.order_by()), r.model
+                SqlAlchemyContentRepository(session, r.model, *r.order_by()),
+                r.model,
+                r.fields.validated,
             )
             for r in RESOURCES
         }

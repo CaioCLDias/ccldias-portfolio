@@ -23,7 +23,9 @@ from app.services.translation_jobs import TranslationJob
 @pytest.fixture
 def seeded(db: Session) -> Session:
     targets = {
-        r.entity_type: SeedTarget(SqlAlchemyContentRepository(db, r.model, *r.order_by()), r.model)
+        r.entity_type: SeedTarget(
+            SqlAlchemyContentRepository(db, r.model, *r.order_by()), r.model, r.fields.validated
+        )
         for r in RESOURCES
     }
     store = SqlAlchemyTranslationStore(db)
