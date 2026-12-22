@@ -1,65 +1,39 @@
-<template>
-  <div id="app" class="font-sans bg-black text-white min-h-screen flex flex-col">
-    <header class="fixed top-0 w-full z-50 bg-[#1a1a1a] border-b border-gray-700">
-      <nav class="flex justify-center space-x-4 p-4">
-        <router-link to="/" class="nav-button" :class="{ 'bg-blue-600': $route.name === 'HomePage' }">Home</router-link>
-        <router-link to="/about" class="nav-button"
-          :class="{ 'bg-blue-600': $route.name === 'AboutPage' }">Sobre</router-link>
-        <router-link to="/projects" class="nav-button"
-          :class="{ 'bg-blue-600': $route.name === 'ProjectsPage' }">Projetos</router-link>
-      </nav>
-    </header>
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
-    <main class="container mx-auto flex-grow p-4 mt-20">
-      <router-view />
-    </main>
+import AppFooter from '@/components/AppFooter.vue'
+import AppHeader from '@/components/AppHeader.vue'
+import { useLocale } from '@/composables/useLocale'
+import { usePortfolioStore } from '@/stores/portfolio'
 
-    <footer class="text-center p-4 mt-8">
-      <div class="flex justify-center space-x-4 mb-4">
-        <a href="https://www.linkedin.com/in/caio-cesar-lorenzon-dias/" target="_blank" rel="noopener noreferrer">
-          <img src="./assets/icons/linkedin.svg" alt="LinkedIn" class="w-6 h-6">
-        </a>
-        <a href="https://github.com/CaioCLDias" target="_blank" rel="noopener noreferrer">
-          <img src="./assets/icons/github.svg" alt="GitHub" class="w-6 h-6">
-        </a>
-      </div>
-      <p>&copy; 2024 CCLDIAS</p>
-    </footer>
-  </div>
-</template>
-
-
-<script>
-export default {
-  name: 'App',
-  title: 'Caio Dias'
-};
+const { t } = useI18n()
+const route = useRoute()
+const store = usePortfolioStore()
+const { locale } = useLocale()
+const profile = computed(() => store.resumes[locale.value]?.profile)
 </script>
 
-<style>
-@import 'tailwindcss/tailwind.css';
-
-#app {
-  background-color: #1a1a1a;
-  color: white;
-}
-
-.nav-button {
-  background-color: transparent;
-  color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 0.25rem;
-  text-decoration: none;
-  transition: background-color 0.3s ease;
-}
-
-.nav-button:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-.fixed {
-  position: fixed;
-  top: 0;
-  width: 100%;
-}
-</style>
+<template>
+  <RouterView v-if="route.meta.admin" />
+  <div
+    v-else
+    class="flex min-h-screen flex-col"
+  >
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2 focus:text-black"
+    >
+      {{ t('nav.skip') }}
+    </a>
+    <AppHeader />
+    <main
+      id="main"
+      class="mx-auto mt-20 w-full max-w-5xl flex-grow p-4 print:mt-0 print:max-w-none print:p-0"
+    >
+      <RouterView />
+    </main>
+    <AppFooter :profile="profile" />
+  </div>
+</template>

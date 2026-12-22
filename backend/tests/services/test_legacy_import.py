@@ -13,7 +13,7 @@ from app.schemas.admin_content import (
     ProfileFields,
     ProjectFields,
 )
-from app.services.legacy_import import ProfileSeed, month_start, slugify
+from app.services.legacy_import import ProfileSeed, html_to_text, month_start, slugify
 from app.services.seed import AlreadySeededError, SeedService, SeedTarget
 from tests.fakes.admin import FakeTransaction
 from tests.fakes.content import FakeContentStore, FakeTranslationStore
@@ -39,6 +39,12 @@ def test_slugify_removes_accents() -> None:
     assert slugify("Jornada de Comunicação") == "jornada-de-comunicacao"
 
 
+def test_html_to_text_keeps_paragraphs_and_drops_markup() -> None:
+    markup = "<p>Ol&aacute;!</p><br><p>Linha 1<br>Linha 2<br><br>Fim <b>X</b></p>"
+
+    assert html_to_text(markup) == "Olá!\n\nLinha 1\nLinha 2\n\nFim X"
+
+
 def test_real_legacy_files_produce_valid_items() -> None:
     items = load_legacy_items(Path(DEFAULT_LEGACY_DIR), PROFILE)
 
@@ -52,6 +58,8 @@ def test_real_legacy_files_produce_valid_items() -> None:
     for item in items:
         SCHEMAS[item.entity_type].model_validate(item.fields)  # same rules as the admin API
         assert set(item.texts) <= set(TRANSLATABLE_FIELDS[item.entity_type])
+    about = next(i for i in items if i.entity_type is EntityType.PROFILE).texts["about"]
+    assert "<" not in about
     current = next(i for i in items if i.entity_type is EntityType.EXPERIENCE)
     assert current.fields["end_date"] is None
     assert len({i.fields["slug"] for i in items if i.entity_type is EntityType.PROJECT}) == 10

@@ -2,3 +2,7 @@ node_modules
 dist
 .env
 .env.*
+coverage
+playwright-report
+test-results
+e2e

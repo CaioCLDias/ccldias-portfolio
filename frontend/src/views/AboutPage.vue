@@ -1,138 +1,56 @@
-<template>
-  <div class="about-page container mx-auto p-4 max-w-3xl">
-    <!-- Imagem fixa à direita -->
-    <div class="image-container">
-      <img src="../assets/images/avatar2.png" alt="Minha imagem" class="fixed-image">
-    </div>
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-    <!-- Texto -->
-    <div class="text-container">
-      <h1 class="text-4xl font-bold mb-8">Sobre Mim</h1>
-      <div v-if="text">
-        <div class="text-lg justified-text" v-html="text"></div>
-      </div>
-      <div v-else>
-        <p>Carregando informações...</p>
-      </div>
+import AsyncContent from '@/components/AsyncContent.vue'
+import ProseText from '@/components/ProseText.vue'
+import TimelineList from '@/components/TimelineList.vue'
+import { useDocumentMeta } from '@/composables/useDocumentMeta'
+import { useResume } from '@/composables/useResume'
+import { useTimelines } from '@/composables/useTimelines'
 
-      <!-- Timeline de Experiências Profissionais -->
-      <h1 class="text-4xl font-bold mb-8 mt-12">Experiência</h1>
-      <div v-if="professional.length > 0" class="timeline">
-        <div v-for="(item, index) in professional" :key="index" class="timeline-item">
-          <div class="timeline-content">
-            <h2 class="text-2xl font-bold">{{ item.title }}</h2>
-            <p class="text-lg">{{ item.company }}</p>
-            <p class="text-sm text-gray-600">
-              {{ item.startMonth }} {{ item.startYear }} -
-              <span v-if="item.endYear">{{ item.endMonth }} {{ item.endYear }}</span>
-              <span v-else>{{ item.endMonth }}</span>
-            </p>
-            <p class="text-lg">{{ item.description }}</p>
-          </div>
-        </div>
-      </div>
+const { t } = useI18n()
+const { resume, error, loading, reload } = useResume()
+const timelines = useTimelines()
 
-      <!-- Timeline de Experiências Acadêmicas -->
-      <h1 class="text-4xl font-bold mb-8 mt-12">Educação</h1>
-      <div v-if="academic.length > 0" class="timeline">
-        <div v-for="(item, index) in academic" :key="index" class="timeline-item">
-          <div class="timeline-content">
-            <h2 class="text-2xl font-bold">{{ item.title }}</h2>
-            <p class="text-lg">{{ item.institution }}</p>
-            <p class="text-sm text-gray-600">
-              {{ item.startMonth }} {{ item.startYear }} -
-              <span v-if="item.endYear">{{ item.endMonth }} {{ item.endYear }}</span>
-              <span v-else>{{ item.endMonth }}</span>
-            </p>
-            <p class="text-lg">{{ item.description }}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
+const experience = computed(() =>
+  timelines.experiences(resume.value?.experiences ?? [], 'description'),
+)
+const education = computed(() => timelines.education(resume.value?.education ?? []))
 
-<script>
-import aboutData from '../assets/data/about.json';
-import professionalData from '../assets/data/professional.json';
-import academicData from '../assets/data/academic.json';
-
-export default {
-  name: 'AboutPage',
-  data() {
-    return {
-      text: aboutData.text,
-      professional: professionalData,
-      academic: academicData
-    };
-  }
-}
+useDocumentMeta(() => ({ title: t('about.title'), description: resume.value?.profile.summary }))
 </script>
 
-<style scoped>
-.about-page {
-  max-width: 40rem;
-  margin: 0 auto;
-}
+<template>
+  <AsyncContent
+    :ready="!!resume"
+    :loading="loading"
+    :error="error"
+    @retry="reload"
+  >
+    <article
+      v-if="resume"
+      class="mx-auto max-w-3xl"
+    >
+      <h1 class="mb-8 text-4xl font-bold">
+        {{ t('about.title') }}
+      </h1>
+      <ProseText
+        :text="resume.profile.about"
+        class="text-lg"
+      />
 
-.text-container {
-  max-width: 100%;
-  margin-left: 20px;
-}
+      <h2 class="mb-4 mt-12 text-4xl font-bold">
+        {{ t('about.experience') }}
+      </h2>
+      <TimelineList :entries="experience" />
 
-.image-container {
-  position: relative;
-}
-
-.fixed-image {
-  position: fixed;
-  top: 150px;
-  right: 250px;
-  width: 400px;
-  height: auto;
-  border-radius: 8px;
-}
-
-.timeline {
-  position: relative;
-  margin: 20px 0;
-}
-
-.timeline-item {
-  position: relative;
-  padding-left: 20px;
-  margin-bottom: 20px;
-  border-left: 2px solid #3498db;
-}
-
-.timeline-item::before {
-  content: '';
-  position: absolute;
-  left: -6px;
-  top: 0;
-  width: 12px;
-  height: 12px;
-  background-color: #3498db;
-  border-radius: 50%;
-}
-
-.timeline-content {
-  margin-left: 30px;
-}
-
-h2 {
-  color: #3498db;
-}
-
-.justified-text {
-  text-align: justify;
-  line-height: 1.6;
-}
-
-/* Ocultar imagem em telas menores para evitar sobreposição */
-@media (max-width: 768px) {
-  .fixed-image {
-    display: none;
-  }
-}
-</style>
+      <template v-if="education.length">
+        <h2 class="mb-4 mt-12 text-4xl font-bold">
+          {{ t('about.education') }}
+        </h2>
+        <TimelineList :entries="education" />
+      </template>
+    </article>
+  </AsyncContent>
+</template>

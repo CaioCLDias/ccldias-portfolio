@@ -1,46 +1,36 @@
-<template>
-  <div class="projects-page bg-black text-white min-h-screen flex flex-col items-center p-8">
-    <div class="text-left wmax-w-xl">
-      <h1 class="text-5xl font-bold mb-8">Projetos</h1>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <ProjectCard v-for="(project, index) in projects" :key="index" :project="project"
-          @show-details="selectedProject = $event" />
-      </div>
-    </div>
-    <!-- Modal -->
-    <ProjectDetailsModal v-if="selectedProject" :project="selectedProject" @close="selectedProject = null" />
-  </div>
-</template>
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 
-<script>
-import ProjectCard from '../components/ProjectCard.vue';
-import projectsData from '../assets/data/projects.json';
-import ProjectDetailsModal from '../components/ProjectDetailsModal.vue';
+import AsyncContent from '@/components/AsyncContent.vue'
+import ProjectCard from '@/components/ProjectCard.vue'
+import { useDocumentMeta } from '@/composables/useDocumentMeta'
+import { useResume } from '@/composables/useResume'
 
+const { t } = useI18n()
+const { resume, error, loading, reload } = useResume()
 
-export default {
-  name: 'ProjectsPage',
-  components: {
-    ProjectCard,
-    ProjectDetailsModal
-  },
-  data() {
-    return {
-      projects: projectsData,
-      selectedProject: null
-    };
-  },
-  title: 'Caio Dias | Projects'
-};
+useDocumentMeta(() => ({ title: t('projects.title') }))
 </script>
 
-<style scoped>
-.projects-page {
-  background-color: #1a1a1a;
-}
-
-.text-left.max-w-xl {
-  max-width: 40rem;
-  /* 640px */
-}
-</style>
+<template>
+  <AsyncContent
+    :ready="!!resume"
+    :loading="loading"
+    :error="error"
+    @retry="reload"
+  >
+    <section v-if="resume">
+      <h1 class="mb-8 text-5xl font-bold">
+        {{ t('projects.title') }}
+      </h1>
+      <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <li
+          v-for="project in resume.projects"
+          :key="project.slug"
+        >
+          <ProjectCard :project="project" />
+        </li>
+      </ul>
+    </section>
+  </AsyncContent>
+</template>

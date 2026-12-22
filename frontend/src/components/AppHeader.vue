@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+import LanguageSwitcher from './LanguageSwitcher.vue'
+
+const { t } = useI18n()
+
+const links = [
+  { to: '/', label: 'nav.home', exact: true },
+  { to: '/about', label: 'nav.about', exact: false },
+  { to: '/projects', label: 'nav.projects', exact: false },
+  { to: '/resume', label: 'nav.resume', exact: false },
+] as const
+</script>
+
+<template>
+  <header class="print:hidden fixed inset-x-0 top-0 z-40 border-b border-gray-700 bg-[#1a1a1a]/95 backdrop-blur">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 p-3">
+      <nav
+        :aria-label="t('nav.main')"
+        class="flex flex-wrap gap-1 sm:gap-2"
+      >
+        <RouterLink
+          v-for="link in links"
+          :key="link.to"
+          :to="link.to"
+          class="nav-link"
+          :exact-active-class="link.exact ? 'nav-link--active' : ''"
+          :active-class="link.exact ? '' : 'nav-link--active'"
+        >
+          {{ t(link.label) }}
+        </RouterLink>
+      </nav>
+      <LanguageSwitcher />
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.nav-link {
+  @apply rounded px-3 py-2 text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent;
+}
+.nav-link--active {
+  @apply bg-blue-600 hover:bg-blue-600;
+}
+</style>

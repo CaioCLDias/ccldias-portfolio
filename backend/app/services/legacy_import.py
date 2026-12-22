@@ -1,5 +1,6 @@
 """Converts the old static-site JSON files (Portuguese) into content to seed the database."""
 
+import html
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -44,6 +45,16 @@ def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")
 
 
+def html_to_text(markup: str) -> str:
+    """The old site stored the about text as HTML; content is plain text, paragraphs split by
+    blank lines."""
+    text = re.sub(r"<br\s*/?>", "\n", markup, flags=re.IGNORECASE)
+    text = re.sub(r"</p\s*>", "\n\n", text, flags=re.IGNORECASE)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    lines = [line.strip() for line in text.splitlines()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
 def _required_start(entry: Mapping[str, str]) -> date:
     start = month_start(entry["startMonth"], entry["startYear"])
     if start is None:
@@ -65,7 +76,11 @@ def profile_item(about: Mapping[str, str], seed: ProfileSeed) -> SeedItem:
             "github_url": seed.github_url,
             "linkedin_url": seed.linkedin_url,
         },
-        _texts(headline=seed.headline, summary=about.get("summary"), about=about.get("text")),
+        _texts(
+            headline=seed.headline,
+            summary=about.get("summary"),
+            about=html_to_text(about.get("text") or ""),
+        ),
     )
 
 

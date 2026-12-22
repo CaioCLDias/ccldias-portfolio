@@ -1,80 +1,53 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+import type { Project } from '@/api/types'
+
+const props = defineProps<{ project: Project }>()
+const { t } = useI18n()
+
+/** Visible text stays short; screen readers hear which project the link belongs to. */
+const label = (key: string) => `${t(key)}: ${props.project.name}`
+</script>
+
 <template>
-  <div class="project-card bg-gray-800 p-4 rounded-lg flex flex-col justify-between">
-    <!-- Título e descrição -->
+  <article class="flex h-full flex-col justify-between rounded-lg bg-gray-800 p-4">
     <div>
-      <h3 class="text-xl font-bold text-white mb-2">
+      <h3 class="mb-2 text-xl font-bold text-white">
         {{ project.name }}
       </h3>
-      <p class="text-sm text-gray-400 mb-4">
+      <p class="mb-4 text-sm text-gray-300">
         {{ project.description }}
       </p>
     </div>
-
-    <!-- Ações -->
-    <div class="flex flex-wrap items-center gap-4 mt-2">
-      <!-- Link do site/demo -->
+    <div class="mt-2 flex flex-wrap items-center gap-4">
       <a
-        v-if="hasUrl"
+        v-if="project.url"
         :href="project.url"
         target="_blank"
-        rel="noopener"
-        class="text-blue-400 hover:underline"
+        rel="noopener noreferrer"
+        class="link text-blue-300"
+        :aria-label="label('projects.site')"
       >
-        Site
+        {{ t('projects.site') }}
       </a>
-
-      <!-- Link do repositório -->
       <a
-        v-if="hasRepo"
-        :href="project.repository"
+        v-if="project.repository_url"
+        :href="project.repository_url"
         target="_blank"
-        rel="noopener"
-        class="text-green-400 hover:underline"
+        rel="noopener noreferrer"
+        class="link text-green-300"
+        :aria-label="label('projects.repository')"
       >
-        Git
+        {{ t('projects.repository') }}
       </a>
-
-      <!-- Botão Detalhes -->
-      <button
-        v-if="hasDetails"
-        @click="$emit('show-details', project)"
-        class="text-yellow-400 hover:underline"
+      <RouterLink
+        :to="{ name: 'project', params: { slug: project.slug } }"
+        class="link text-yellow-300"
+        :aria-label="label('projects.details')"
       >
-        Detalhes
-      </button>
+        {{ t('projects.details') }}
+      </RouterLink>
     </div>
-  </div>
+  </article>
 </template>
-
-<script>
-export default {
-  name: 'ProjectCard',
-  props: {
-    project: {
-      type: Object,
-      required: true,
-    },
-  },
-  computed: {
-    hasUrl() {
-      return this.project.url && this.project.url.trim() !== '';
-    },
-    hasRepo() {
-      return this.project.repository && this.project.repository.trim() !== '';
-    },
-    hasDetails() {
-      return this.project.details && this.project.details.trim() !== '';
-    },
-  },
-};
-</script>
-
-<style scoped>
-.project-card {
-  width: 100%;
-  max-width: 300px;
-}
-.text-sm {
-  font-size: 0.875rem;
-}
-</style>

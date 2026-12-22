@@ -1,0 +1,79 @@
+import { ApiError, networkError, toApiError } from './errors'
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+type Query = Record<string, string | number | undefined>
+
+export interface RequestOptions {
+  query?: Query
+  body?: unknown
+  signal?: AbortSignal
+}
+
+export interface HttpClient {
+  request<T>(method: Method, path: string, options?: RequestOptions): Promise<T>
+}
+
+export const CSRF_COOKIE = '__Host-csrf'
+export const CSRF_HEADER = 'X-CSRF-Token'
+
+export function readCookie(name: string, cookies: string = document.cookie): string | undefined {
+  const prefix = `${name}=`
+  const match = cookies.split('; ').find((part) => part.startsWith(prefix))
+  return match ? decodeURIComponent(match.slice(prefix.length)) : undefined
+}
+
+function buildUrl(baseUrl: string, path: string, query?: Query): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined) params.set(key, String(value))
+  }
+  const search = params.toString()
+  return `${baseUrl}${path}${search ? `?${search}` : ''}`
+}
+
+async function parseBody(response: Response): Promise<unknown> {
+  if (response.status === 204) return undefined
+  const type = response.headers.get('content-type') ?? ''
+  return type.includes('application/json') ? response.json() : undefined
+}
+
+/**
+ * The only place that talks to the network. The session lives in the backend's httpOnly cookie;
+ * the client only echoes the CSRF cookie in a header on mutations.
+ */
+export function createHttpClient(
+  baseUrl = '/api/v1',
+  fetchFn: typeof fetch = (...args) => fetch(...args),
+  readCsrfToken: () => string | undefined = () => readCookie(CSRF_COOKIE),
+): HttpClient {
+  return {
+    async request<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
+      const headers: Record<string, string> = { Accept: 'application/json' }
+      if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+      if (method !== 'GET') {
+        const csrf = readCsrfToken()
+        if (csrf) headers[CSRF_HEADER] = csrf
+      }
+
+      let response: Response
+      try {
+        response = await fetchFn(buildUrl(baseUrl, path, options.query), {
+          method,
+          headers,
+          credentials: 'same-origin',
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          signal: options.signal,
+        })
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') throw error
+        throw networkError()
+      }
+
+      const body = await parseBody(response).catch(() => undefined)
+      if (!response.ok) throw toApiError(response.status, body)
+      return body as T
+    },
+  }
+}
+
+export { ApiError }

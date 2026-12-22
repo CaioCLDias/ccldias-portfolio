@@ -34,7 +34,7 @@ from app.services.legacy_import import (
 from app.services.seed import SeedService, SeedTarget
 from app.services.translation import TranslationService
 
-DEFAULT_LEGACY_DIR = Path(__file__).resolve().parents[2] / "frontend" / "src" / "assets" / "data"
+DEFAULT_LEGACY_DIR = Path(__file__).resolve().parents[1] / "seed" / "legacy"
 
 PasswordPrompt = Callable[[str], str]
 

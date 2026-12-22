@@ -9,17 +9,17 @@ bilingual (EN/PT) content managed from an admin area, LLM-assisted translation, 
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | Vue 3, Tailwind CSS |
+| Frontend | Vue 3, TypeScript, Vite, Tailwind CSS, vue-i18n, Pinia |
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic |
 | Database | PostgreSQL 17 |
-| Tooling | uv, Ruff, mypy, pytest |
+| Tooling | uv, Ruff, mypy, pytest, ESLint, vue-tsc, Vitest, Playwright |
 | Delivery | Docker, GitHub Actions, GitHub Container Registry, k3s |
 
 ## Repository layout
 
 ```
 backend/    FastAPI application
-frontend/   Vue application
+frontend/   Vue application (public site in pt/en and the /admin area)
 deploy/     Kubernetes manifests and reverse-proxy config
 docs/       Architecture and planning notes
 ```
@@ -34,7 +34,7 @@ docker compose up --build
 ```
 
 - API: http://localhost:8000/api/health (interactive docs at `/api/docs`)
-- Frontend: http://localhost:8080
+- Frontend: http://localhost:5173 (admin at `/admin`)
 
 Backend only, without Docker for the API:
 
@@ -44,6 +44,14 @@ cd backend
 cp .env.example .env
 make install
 make dev
+```
+
+Frontend only (`/api` is proxied to the API on port 8000):
+
+```bash
+cd frontend
+npm ci
+npm run dev
 ```
 
 ## API
@@ -88,8 +96,15 @@ make cov       # tests with coverage
 make test-db   # also the PostgreSQL integration tests (needs `docker compose up -d db`)
 ```
 
-CI runs the same `make` targets on every pull request, plus a frontend build, Docker image builds and a
-secret scan with gitleaks.
+```bash
+cd frontend
+npm run lint       # ESLint + vue-tsc (strict)
+npm run test       # Vitest unit and component tests
+npm run build
+npm run test:e2e   # Playwright against a real API on a disposable *_test database
+```
+
+CI runs the same commands on every pull request, plus Docker image builds and a secret scan with gitleaks.
 
 ## Security
 
@@ -98,6 +113,8 @@ secret scan with gitleaks.
   server-side sessions in `__Host-` cookies (`HttpOnly`, `Secure`, `SameSite=Strict`), CSRF token on
   every mutation, login rate limiting and an audit log.
 - One error envelope for every failure; unexpected errors never leak internal details.
+- The frontend holds no secrets and never renders content as HTML; the admin area is a separate,
+  lazy-loaded bundle.
 - Production refuses to start with the placeholder encryption key or with non-HTTPS CORS origins.
 - API docs (`/api/docs`, `/api/openapi.json`) are disabled in production.
 - Containers run as non-root users; images contain no build tooling.

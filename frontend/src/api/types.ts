@@ -1,0 +1,108 @@
+export type Locale = 'pt' | 'en'
+export type IsoDate = string
+
+export interface Profile {
+  full_name: string
+  headline: string
+  summary: string
+  about: string
+  email: string
+  avatar_url: string | null
+  github_url: string | null
+  linkedin_url: string | null
+}
+
+export interface Experience {
+  company: string
+  title: string
+  summary: string
+  description: string
+  start_date: IsoDate
+  end_date: IsoDate | null
+  current: boolean
+  technologies: string[]
+}
+
+export type ProjectKind = 'personal' | 'work'
+
+export interface Project {
+  slug: string
+  name: string
+  kind: ProjectKind
+  description: string
+  details: string
+  url: string | null
+  repository_url: string | null
+  technologies: string[]
+  featured: boolean
+}
+
+export interface Education {
+  institution: string
+  title: string
+  description: string
+  start_date: IsoDate
+  end_date: IsoDate | null
+}
+
+export interface Certification {
+  name: string
+  issuer: string
+  issued_on: IsoDate
+  credential_url: string | null
+  description: string
+}
+
+export interface Skill {
+  name: string
+  category: string
+}
+
+export interface Resume {
+  locale: Locale
+  profile: Profile
+  experiences: Experience[]
+  projects: Project[]
+  education: Education[]
+  certifications: Certification[]
+  skills: Skill[]
+}
+
+/* ---- admin ---- */
+
+export interface LoginRequest {
+  email: string
+  password: string
+  totp_code: string
+}
+
+export interface AdminMe {
+  email: string
+}
+
+export type TranslationSource = 'human' | 'machine'
+
+export interface Translation {
+  id: number
+  locale: Locale
+  field: string
+  value: string
+  source: TranslationSource
+  reviewed: boolean
+  updated_at: string | null
+}
+
+export type FieldValue = string | number | boolean | string[] | null
+export type EntityFields = Record<string, FieldValue>
+
+export interface ContentItem {
+  id: number
+  fields: EntityFields
+  translations: Translation[]
+}
+
+export interface ContentWrite {
+  fields: EntityFields
+  locale: Locale
+  texts: Record<string, string>
+}
