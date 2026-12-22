@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import avatar from '@/assets/images/avatar.webp'
@@ -9,6 +9,8 @@ import TimelineList from '@/components/TimelineList.vue'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
 import { useResume } from '@/composables/useResume'
 import { useTimelines } from '@/composables/useTimelines'
+
+const ChatWidget = defineAsyncComponent(() => import('@/components/ChatWidget.vue'))
 
 const { t } = useI18n()
 const { resume, error, loading, reload } = useResume()
@@ -59,6 +61,8 @@ useDocumentMeta(() => ({
           fetchpriority="high"
         >
       </section>
+
+      <ChatWidget class="mt-12" />
 
       <section
         class="mt-12"

@@ -3,20 +3,23 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
+from app.domain.chat import DeclineReason, TokenUsage
 from app.domain.content import EntityType, ProjectKind, TranslationSource
 from app.domain.locale import Locale
-from app.models import AdminSession, AdminUser, AuditLog, Experience
+from app.models import AdminSession, AdminUser, AuditLog, ChatQuestion, Experience
 from app.repositories.admin import (
     SqlAlchemyAdminSessionRepository,
     SqlAlchemyAdminUserRepository,
     SqlAlchemyAuditTrail,
 )
+from app.repositories.chat import SqlAlchemyQuestionLog
 from app.repositories.content import (
     DuplicateContentError,
     SqlAlchemyContentRepository,
     SqlAlchemyProjectRepository,
 )
 from app.repositories.translations import SqlAlchemyTranslationStore
+from app.services.chat import QuestionRecord
 from tests.fakes import factories
 
 
@@ -101,3 +104,49 @@ def test_admin_users_sessions_and_audit(db: Session) -> None:
     SqlAlchemyAuditTrail(db).record(AuditLog(action="login_succeeded", admin_user_id=user.id))
     db.flush()
     assert db.query(AuditLog).count() == 1
+
+
+def test_question_log_stores_the_question_without_the_ip(db: Session) -> None:
+    SqlAlchemyQuestionLog(lambda: db).record(
+        QuestionRecord(
+            question="What is Olla Chat?",
+            locale=Locale.EN,
+            ip_hash="a" * 64,
+            outcome="declined",
+            decline=DeclineReason.OFF_TOPIC,
+            tools=["decline_question"],
+            usage=TokenUsage(input_tokens=10, output_tokens=2, cache_read_tokens=900),
+            latency_ms=420,
+        )
+    )
+
+    stored = db.query(ChatQuestion).one()
+    assert (stored.question, stored.locale, stored.outcome) == (
+        "What is Olla Chat?",
+        Locale.EN,
+        "declined",
+    )
+    assert stored.decline_reason == "off_topic"
+    assert stored.tools == ["decline_question"]
+    assert stored.usage["cache_read_tokens"] == 900
+    assert stored.created_at is not None
+
+
+def test_question_log_purges_old_questions(db: Session) -> None:
+    log = SqlAlchemyQuestionLog(lambda: db)
+    old = ChatQuestion(
+        locale=Locale.PT,
+        question="Old?",
+        ip_hash="b" * 64,
+        outcome="answered",
+        latency_ms=1,
+        tools=[],
+        usage={},
+        created_at=datetime(2020, 1, 1, tzinfo=UTC),
+    )
+    db.add(old)
+    db.flush()
+    log.record(QuestionRecord("New?", Locale.EN, "c" * 64, "answered", None, [], TokenUsage(), 5))
+
+    assert log.purge_before(datetime(2025, 1, 1, tzinfo=UTC)) == 1
+    assert [q.question for q in db.query(ChatQuestion)] == ["New?"]

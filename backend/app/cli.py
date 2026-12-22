@@ -2,6 +2,7 @@
 
 uv run python -m app.cli create-admin --email you@example.com
 uv run python -m app.cli seed --email contact@example.com [--translate]
+uv run python -m app.cli purge-chat-questions [--days 90]
 """
 
 import argparse
@@ -10,6 +11,7 @@ import io
 import json
 import sys
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +22,7 @@ from app.api.v1.admin.content import RESOURCES
 from app.core.config import get_settings
 from app.core.database import get_session_factory
 from app.core.errors import DomainError
+from app.repositories.chat import SqlAlchemyQuestionLog
 from app.repositories.content import SqlAlchemyContentRepository
 from app.repositories.translations import SqlAlchemyTranslationStore
 from app.services.admin_accounts import AdminAccountService, CreatedAdmin
@@ -100,6 +103,14 @@ def seed(args: argparse.Namespace) -> None:
             print(f"Requested English translations for {len(jobs)} items.")
 
 
+def purge_chat_questions(log: SqlAlchemyQuestionLog, days: int) -> int:
+    if days < 1:
+        raise SystemExit("--days must be at least 1.")
+    removed = log.purge_before(datetime.now(UTC) - timedelta(days=days))
+    print(f"Deleted {removed} chat questions older than {days} days.")
+    return removed
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -115,6 +126,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     seeder.add_argument("--source", default=str(DEFAULT_LEGACY_DIR))
     seeder.add_argument("--translate", action="store_true", help="Also machine-translate to en")
+    purge = commands.add_parser("purge-chat-questions", help="Delete old chat questions")
+    purge.add_argument("--days", type=int, default=90, help="Keep this many days (default 90)")
     args = parser.parse_args(argv)
 
     try:
@@ -122,6 +135,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             with get_session_factory()() as session:
                 service = build_admin_account_service(session, get_settings())
                 create_admin(service, args.email, getpass.getpass)
+        elif args.command == "purge-chat-questions":
+            purge_chat_questions(SqlAlchemyQuestionLog(get_session_factory()), args.days)
         else:
             seed(args)
     except DomainError as error:

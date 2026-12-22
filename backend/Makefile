@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install dev test test-db cov lint format typecheck check migrate seed
+.PHONY: help install dev test test-db cov lint format typecheck check migrate seed eval eval-live
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -37,3 +37,9 @@ migrate: ## Apply database migrations
 
 seed: ## Import the old static-site content as Portuguese (EMAIL=public contact e-mail)
 	uv run python -m app.cli seed --email $(EMAIL)
+
+eval: ## Chat evals with a scripted model (free)
+	uv run python -m tests.evals.run
+
+eval-live: ## Chat evals against the Claude API (costs money; needs ANTHROPIC_API_KEY)
+	uv run python -m tests.evals.run --live --json eval-results.json

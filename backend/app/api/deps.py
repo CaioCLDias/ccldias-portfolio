@@ -13,6 +13,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import SqlAlchemyDatabaseProbe, get_engine, get_session_factory
 from app.core.security import Argon2PasswordHasher, FernetCipher, PyOtpTotp, new_token
 from app.domain.locale import Locale
+from app.integrations.anthropic_chat import AnthropicChatModel
 from app.integrations.anthropic_translator import AnthropicTranslator
 from app.models import Certification, Education, Experience, Profile, Skill
 from app.repositories.admin import (
@@ -20,6 +21,7 @@ from app.repositories.admin import (
     SqlAlchemyAdminUserRepository,
     SqlAlchemyAuditTrail,
 )
+from app.repositories.chat import SqlAlchemyQuestionLog
 from app.repositories.content import SqlAlchemyContentRepository, SqlAlchemyProjectRepository
 from app.repositories.translations import (
     SqlAlchemyTranslationRepository,
@@ -28,6 +30,7 @@ from app.repositories.translations import (
 from app.services.admin_accounts import AdminAccountService
 from app.services.admin_content import AdminContentDependencies
 from app.services.auth import AuthDependencies, AuthService
+from app.services.chat import ChatDependencies, ChatModel, ChatService, DailyIpHasher
 from app.services.health import DatabaseProbe, HealthService
 from app.services.localization import ContentLocalizer
 from app.services.ports import SystemClock
@@ -171,3 +174,47 @@ def get_translation_review_service(session: DbSession) -> TranslationReviewServi
 
 
 TranslationReviewDep = Annotated[TranslationReviewService, Depends(get_translation_review_service)]
+
+
+@lru_cache
+def _chat_model(
+    api_key: str, model: str, max_tokens: int, timeout_seconds: float, tool_rounds: int
+) -> AnthropicChatModel:
+    return AnthropicChatModel(api_key, model, max_tokens, timeout_seconds, tool_rounds)
+
+
+def get_chat_model(settings: SettingsDep) -> ChatModel | None:
+    if settings.anthropic_api_key is None:
+        return None
+    return _chat_model(
+        settings.anthropic_api_key.get_secret_value(),
+        settings.chat_model,
+        settings.chat_max_tokens,
+        settings.chat_timeout_seconds,
+        settings.chat_tool_rounds,
+    )
+
+
+@lru_cache
+def get_ip_hasher() -> DailyIpHasher:
+    """One per process, so the day's in-memory key is shared by every request."""
+    return DailyIpHasher()
+
+
+def get_chat_service(
+    content: PublicContentDep,
+    settings: SettingsDep,
+    model: Annotated[ChatModel | None, Depends(get_chat_model)],
+) -> ChatService:
+    deps = ChatDependencies(
+        model=model,
+        content=content,
+        log=SqlAlchemyQuestionLog(get_session_factory()),
+        ip_hasher=get_ip_hasher(),
+        clock=SystemClock(),
+        site_url=settings.site_url,
+    )
+    return ChatService(deps)
+
+
+ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]

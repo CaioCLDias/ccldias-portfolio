@@ -43,7 +43,10 @@ def test_docs_enabled_outside_production(client: TestClient) -> None:
 
 def test_docs_disabled_in_production() -> None:
     prod = Settings(
-        env="prod", data_encryption_key=SecretStr(PROD_KEY), cors_origins=["https://ccldias.com"]
+        env="prod",
+        data_encryption_key=SecretStr(PROD_KEY),
+        cors_origins=["https://ccldias.com"],
+        site_url="https://ccldias.com",
     )
 
     with TestClient(create_app(prod)) as prod_client:
