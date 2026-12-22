@@ -35,12 +35,6 @@ spec:
         hostIP: 127.0.0.1
       websecure:
         enabled: false
-    logs:
-      general:
-        format: json
-      access:
-        enabled: false
-    globalArguments: []
     resources:
       requests:
         cpu: 20m
