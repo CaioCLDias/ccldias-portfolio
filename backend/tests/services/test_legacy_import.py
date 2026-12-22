@@ -1,5 +1,6 @@
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,8 +14,14 @@ from app.schemas.admin_content import (
     ProfileFields,
     ProjectFields,
 )
-from app.services.legacy_import import ProfileSeed, html_to_text, month_start, slugify
-from app.services.seed import AlreadySeededError, SeedService, SeedTarget
+from app.services.legacy_import import (
+    ProfileSeed,
+    SeedItem,
+    html_to_text,
+    month_start,
+    slugify,
+)
+from app.services.seed import AlreadySeededError, InvalidSeedDataError, SeedService, SeedTarget
 from tests.fakes.admin import FakeTransaction
 from tests.fakes.content import FakeContentStore, FakeTranslationStore
 
@@ -67,12 +74,18 @@ def test_real_legacy_files_produce_valid_items() -> None:
     assert work
 
 
+MODELS: dict[EntityType, type[Any]] = {
+    EntityType.PROFILE: Profile,
+    EntityType.EXPERIENCE: Experience,
+    EntityType.PROJECT: Project,
+    EntityType.EDUCATION: Education,
+}
+
+
 def make_seeder() -> tuple[SeedService, dict[EntityType, SeedTarget], FakeTranslationStore]:
     targets = {
-        EntityType.PROFILE: SeedTarget(FakeContentStore(), Profile),
-        EntityType.EXPERIENCE: SeedTarget(FakeContentStore(), Experience),
-        EntityType.PROJECT: SeedTarget(FakeContentStore(), Project),
-        EntityType.EDUCATION: SeedTarget(FakeContentStore(), Education),
+        entity_type: SeedTarget(FakeContentStore(), model, SCHEMAS[entity_type].validated)
+        for entity_type, model in MODELS.items()
     }
     translations = FakeTranslationStore()
     return SeedService(targets, translations, FakeTransaction()), targets, translations
@@ -96,3 +109,28 @@ def test_seed_refuses_a_non_empty_database() -> None:
 
     with pytest.raises(AlreadySeededError):
         seeder.seed(items)
+
+
+def test_seed_rejects_an_invalid_contact_email_and_writes_nothing() -> None:
+    seeder, targets, translations = make_seeder()
+    profile = ProfileSeed("Caio Dias", "EMAIL_DE_CONTATO", "Engenheiro de Software")
+    items = load_legacy_items(Path(DEFAULT_LEGACY_DIR), profile)
+
+    with pytest.raises(InvalidSeedDataError) as raised:
+        seeder.seed(items)
+
+    assert raised.value.details == {"entity_type": "profile"}
+    assert all(not target.store.list_all() for target in targets.values())
+    assert not translations.records
+
+
+def test_an_invalid_last_item_leaves_the_earlier_ones_unwritten() -> None:
+    seeder, targets, _ = make_seeder()
+    items = load_legacy_items(Path(DEFAULT_LEGACY_DIR), PROFILE)
+    education = next(i for i in items if i.entity_type is EntityType.EDUCATION)
+    broken = SeedItem(EntityType.EDUCATION, {**education.fields, "unexpected": 1})
+
+    with pytest.raises(InvalidSeedDataError):
+        seeder.seed([*items, broken])
+
+    assert all(not target.store.list_all() for target in targets.values())
