@@ -1,8 +1,9 @@
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.cli import ascii_qr, create_admin, read_new_password
+from app.cli import ascii_qr, create_admin, purge_chat_questions, read_new_password
 from app.services.admin_accounts import AdminAccountService
 from tests.fakes.admin import (
     FakeAdminUserStore,
@@ -49,3 +50,27 @@ def test_create_admin_prints_qr(capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_ascii_qr_renders_block_characters() -> None:
     assert len(ascii_qr("otpauth://totp/x?secret=ABC").splitlines()) > 10
+
+
+class RecordingPurge:
+    def __init__(self) -> None:
+        self.cutoffs: list[datetime] = []
+
+    def purge_before(self, cutoff: datetime) -> int:
+        self.cutoffs.append(cutoff)
+        return 3
+
+
+def test_purge_chat_questions_keeps_the_given_days(capsys: pytest.CaptureFixture[str]) -> None:
+    log = RecordingPurge()
+
+    assert purge_chat_questions(log, 30) == 3  # type: ignore[arg-type]
+
+    age = datetime.now(UTC) - log.cutoffs[0]
+    assert timedelta(days=30) <= age < timedelta(days=30, minutes=1)
+    assert "Deleted 3 chat questions older than 30 days." in capsys.readouterr().out
+
+
+def test_purge_chat_questions_refuses_zero_days() -> None:
+    with pytest.raises(SystemExit):
+        purge_chat_questions(RecordingPurge(), 0)  # type: ignore[arg-type]

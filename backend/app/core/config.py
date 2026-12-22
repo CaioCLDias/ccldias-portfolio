@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     translation_model: str = "claude-haiku-5-5"
     translation_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
 
+    chat_model: str = "claude-haiku-5-5"
+    chat_max_tokens: int = Field(default=700, ge=100, le=4000)
+    chat_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    chat_tool_rounds: int = Field(default=2, ge=0, le=5)
+    chat_rate_limit: str = "10/hour"
+    chat_global_rate_limit: str = "300/day"
+    site_url: str = "http://localhost:5173"
+
     session_ttl_minutes: int = Field(default=480, ge=5, le=7 * 24 * 60)
     login_rate_limit: str = "5/minute;20/hour"
     rate_limit_storage_uri: str = "memory://"
@@ -38,6 +46,18 @@ class Settings(BaseSettings):
     @property
     def is_prod(self) -> bool:
         return self.env == "prod"
+
+    @field_validator("anthropic_api_key", mode="before")
+    @classmethod
+    def _blank_key_means_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("data_encryption_key", mode="before")
+    @classmethod
+    def _blank_key_means_default(cls, value: object) -> object:
+        """An empty DATA_ENCRYPTION_KEY= line keeps the dev key; production rejects it below."""
+        blank = isinstance(value, str) and not value.strip()
+        return _DEV_ENCRYPTION_KEY if blank else value
 
     @field_validator("data_encryption_key")
     @classmethod
@@ -59,6 +79,8 @@ class Settings(BaseSettings):
         insecure = [o for o in self.cors_origins if not o.startswith("https://")]
         if insecure:
             raise ValueError(f"CORS_ORIGINS must be https in production: {insecure}")
+        if not self.site_url.startswith("https://"):
+            raise ValueError("SITE_URL must be https in production")
         return self
 
 

@@ -35,3 +35,6 @@ docs/prompts/
 
 # Internal plans (infrastructure details)
 docs/plans/
+
+# Chat eval output (answers and costs of a live run)
+backend/eval-results.json
