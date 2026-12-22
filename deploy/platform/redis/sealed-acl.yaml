@@ -1,5 +1,13 @@
-# Placeholder replaced by deploy/scripts/seal-secrets.sh once the cluster exists: a SealedSecret
-# named redis-acl with the key users.acl.
-apiVersion: v1
-kind: List
-items: []
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: redis-acl
+  namespace: redis
+spec:
+  encryptedData:
+    users.acl: AgB55qVoE0iN5Omh9TinTRoGWahhrH/unvP/3KpQsLok49I2deKQ9eg2paJRoH10rEiQ6YgPa7wwnQpmxPVQnuOdQ/hFxccUhWkNGmvSfC5zKHbFaHO8cpAUjCLaJzBQhO+vI5pxYLjcZNmF1Qs935Miprl9FImO+lxJ5a4iGg+92WYM6e2CRORtHoq4UnouBj4GSLpEvLOQ/KpSRgQTlbXtNOgk4vVOQlLI3r6MEMF8rau1dRdA/KVHWpGGf3LbqIav7YidGk1aDj22l3YfJ7dNJiNKRHqqAtRxyjzPOt7V5lsyW93Qhvcv6OysLLs420QvMMb+iS0gZnzLbW29beSd0QCKQihOcnDEuNN1zinEf7ptau+1zx2uS/S2O+7NzyHEdL0Pmv6KvxIpJiIMqiC8VK6ifxWjvnigHYw9UTMnD5J+7S3xmBxiVgU4sxs31om8pgEzHdZ6S9CiSSHVpN0FzhPyq3VZUDE4hMpJQYvWPbagF3YPY4g5pVZ99YoDUlpO9j3u4jxg5EYvYKBRdF6XHGKNCgvoBp8qHX93gIR8gLMUGi/mEgAEgAa/hj8J+SdKaHePUyDJq3GVHtV9U/+TUSh3l8/+UjfqziCfhC9aA18I7a9z7IkfAKqFCyIJvP2jASE6u+2j6hcQG9Ahi/PM+EcC1weCpczGz/MHdoXl5T6t560ftFYSY7fbeAr94alAn8E9zpBln0QDK37UMqyT4CQhtEunivRJYIxXbicPmOKTkXjAB3NX4bB4dokHrMX3ponPB4Cn10ZIkizNBIA9JB+TfrQcPt4GBj/tqXAKw1gCUWMgxFNXEi/vmVOiHKjktfpJnDUYVAYp98/eI0zT/NbGbMB5IcMJ/hJFlJOcdS9rKPznkZ4uDajEKjuq2u57XG8NAX3SaB/X1l1//RA0WO0SRP/7ojISycrZL/xDVhEq5AGa9pn4h0TN5+KEt4JsuA==
+  template:
+    metadata:
+      name: redis-acl
+      namespace: redis

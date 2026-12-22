@@ -9,6 +9,7 @@
 # Running it again creates NEW passwords: only do that together with the restore steps in
 # docs/runbook.md ("Rotate secrets").
 set -euo pipefail
+export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
 
 out="${1:?usage: seal-secrets.sh <output-dir>}"
 mkdir -p "$out"
