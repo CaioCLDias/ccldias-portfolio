@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     session_ttl_minutes: int = Field(default=480, ge=5, le=7 * 24 * 60)
     login_rate_limit: str = "5/minute;20/hour"
     rate_limit_storage_uri: str = "memory://"
+    # Header with the visitor's IP set by the proxy in front of the cluster; empty = TCP peer.
+    client_ip_header: str | None = None
 
     cors_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://localhost:8080"]

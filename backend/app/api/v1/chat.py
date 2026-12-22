@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.api.deps import ChatServiceDep, LocaleQuery
-from app.api.rate_limit import client_key, limiter
+from app.api.rate_limit import client_ip, limiter
 from app.core.config import get_settings
 from app.core.errors import DomainError
 from app.domain.chat import ChatEvent, ChatTurn, TextDelta
@@ -75,5 +75,5 @@ def chat(
     request: Request, body: ChatIn, service: ChatServiceDep, lang: LocaleQuery = DEFAULT_LANG
 ) -> StreamingResponse:
     history = [ChatTurn(turn.role, turn.content) for turn in body.history]
-    events = service.ask(body.question, history, lang, client_key(request))
+    events = service.ask(body.question, history, lang, client_ip(request))
     return StreamingResponse(chat_sse(events), media_type="text/event-stream", headers=SSE_HEADERS)
