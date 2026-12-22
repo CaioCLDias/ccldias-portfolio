@@ -1,0 +1,74 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-traefik
+  namespace: argocd
+spec:
+  project: ccldias
+  source:
+    repoURL: https://github.com/CaioCLDias/ccldias-portfolio.git
+    targetRevision: main
+    path: deploy/platform/traefik
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-sealed-secrets
+  namespace: argocd
+spec:
+  project: ccldias
+  source:
+    repoURL: https://github.com/CaioCLDias/ccldias-portfolio.git
+    targetRevision: main
+    path: deploy/platform/sealed-secrets
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated: {prune: false, selfHeal: true}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-redis
+  namespace: argocd
+spec:
+  project: ccldias
+  source:
+    repoURL: https://github.com/CaioCLDias/ccldias-portfolio.git
+    targetRevision: main
+    path: deploy/platform/redis
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: redis
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: portfolio
+  namespace: argocd
+spec:
+  project: ccldias
+  source:
+    repoURL: https://github.com/CaioCLDias/ccldias-portfolio.git
+    targetRevision: main
+    path: deploy/k8s/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: portfolio
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        redis-access: "true"
+    retry:
+      limit: 3
+      backoff: {duration: 30s, factor: 2, maxDuration: 5m}

@@ -1,0 +1,48 @@
+name: Rollback
+
+# Deploys an earlier release again (its images are already in GHCR). Same approval and smoke test
+# as a normal deploy. Argo CD's History → Rollback in its UI is the quicker manual alternative,
+# but it does not change git, so Argo CD would sync forward again on the next commit.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to go back to (e.g. v1.2.3)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          TAG: ${{ inputs.version }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not vX.Y.Z"; exit 1; }
+          git rev-parse --verify --quiet "refs/tags/$TAG" > /dev/null \
+            || { echo "::error::there is no tag $TAG"; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Production
+    needs: check
+    uses: ./.github/workflows/_deploy.yml
+    permissions:
+      contents: write
+      packages: read
+    with:
+      version: ${{ needs.check.outputs.version }}
+      reason: roll back to

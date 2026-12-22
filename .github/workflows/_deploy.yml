@@ -1,0 +1,118 @@
+name: Deploy (reusable)
+
+# GitOps deploy: commits the image tags to deploy/k8s/overlays/prod and lets Argo CD, inside the
+# cluster, sync them. GitHub never connects to the server. The job then waits until the public
+# health endpoint reports the new version; if it does not, it commits the previous tags back.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to deploy, without the leading v (e.g. 1.2.3)
+        type: string
+        required: true
+      reason:
+        description: Short note for the commit message
+        type: string
+        default: deploy
+
+permissions: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy v${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    permissions:
+      contents: write
+      packages: read
+    env:
+      OVERLAY: deploy/k8s/overlays/prod/kustomization.yaml
+      TAG: v${{ inputs.version }}
+      VERSION: ${{ inputs.version }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check that both images exist
+        run: |
+          docker buildx imagetools inspect "ghcr.io/caiocldias/ccldias-api:$TAG" > /dev/null
+          docker buildx imagetools inspect "ghcr.io/caiocldias/ccldias-web:$TAG" > /dev/null
+
+      - name: Point the prod overlay at the new version
+        id: bump
+        run: |
+          previous="$(sed -n 's/.*newTag: \(v[^ ]*\) # release-api-tag/\1/p' "$OVERLAY")"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          sed -i -E "s/(newTag: )v[^ ]+( # release-(api|web)-tag)/\1$TAG\2/" "$OVERLAY"
+          grep -n "release-" "$OVERLAY"
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already on $TAG; nothing to commit."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): ${{ inputs.reason }} $TAG [skip ci]"
+          for _ in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
+
+      - name: Wait for the new version to answer
+        id: smoke
+        run: |
+          deadline=$(( $(date +%s) + 900 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            live="$(curl -fsS --max-time 10 "$SITE_URL/api/health" | jq -r .version || true)"
+            if [ "$live" = "$VERSION" ]; then
+              curl -fsS --max-time 10 -o /dev/null "$SITE_URL/"
+              echo "v$live is live at $SITE_URL"
+              exit 0
+            fi
+            echo "Live version: ${live:-unreachable}; waiting for $VERSION..."
+            sleep 20
+          done
+          echo "::error::$TAG did not go live within 15 minutes"
+          exit 1
+
+      - name: Roll back to the previous version
+        if: failure() && steps.smoke.outcome == 'failure' && steps.bump.outputs.previous != 'v0.0.0'
+        env:
+          PREVIOUS: ${{ steps.bump.outputs.previous }}
+        run: |
+          git pull --rebase origin main
+          sed -i -E "s/(newTag: )v[^ ]+( # release-(api|web)-tag)/\1$PREVIOUS\2/" "$OVERLAY"
+          git commit -am "chore(release): roll back to $PREVIOUS after failed $TAG [skip ci]"
+          git push origin HEAD:main
+          echo "::warning::Rolled back to $PREVIOUS"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Deploy $TAG"
+            echo "- Previous: ${{ steps.bump.outputs.previous }}"
+            echo "- Smoke test: ${{ steps.smoke.outcome }}"
+            echo "- Site: $SITE_URL"
+          } >> "$GITHUB_STEP_SUMMARY"

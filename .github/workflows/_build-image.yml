@@ -1,0 +1,94 @@
+name: Build image (reusable)
+
+# Builds one image, scans it with Trivy before anything is pushed, then pushes it to GHCR with the
+# release version and the commit SHA as tags.
+on:
+  workflow_call:
+    inputs:
+      context:
+        description: Docker build context (backend or frontend)
+        type: string
+        required: true
+      image:
+        description: Image name under ghcr.io/caiocldias
+        type: string
+        required: true
+      version:
+        description: Version without the leading v (e.g. 1.2.3)
+        type: string
+        required: true
+    outputs:
+      digest:
+        description: Digest of the pushed image
+        value: ${{ jobs.build.outputs.digest }}
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build, scan and push ${{ inputs.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    env:
+      IMAGE: ghcr.io/caiocldias/${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=v${{ inputs.version }}
+            type=sha,prefix=sha-
+          labels: |
+            org.opencontainers.image.version=${{ inputs.version }}
+
+      - name: Build for scanning
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.context }}
+          target: runtime
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}:scan
+          build-args: APP_VERSION=${{ inputs.version }}
+          cache-from: type=gha,scope=${{ inputs.context }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.context }}
+
+      - name: Scan for critical CVEs and secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:scan
+          scanners: vuln,secret
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.context }}
+          target: runtime
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ inputs.version }}
+          provenance: true
+          cache-from: type=gha,scope=${{ inputs.context }}

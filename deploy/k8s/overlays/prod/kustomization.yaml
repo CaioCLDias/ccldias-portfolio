@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: portfolio
+
+resources:
+  - ../../base
+  - sealed-secrets
+
+configMapGenerator:
+  - name: api-site
+    literals:
+      - SITE_URL=https://next.ccldias.com
+      - CORS_ORIGINS=["https://next.ccldias.com","https://ccldias.com"]
+
+# The release workflow updates these tags; Argo CD deploys whatever is committed here.
+images:
+  - name: ghcr.io/caiocldias/ccldias-api
+    newTag: v0.0.0 # release-api-tag
+  - name: ghcr.io/caiocldias/ccldias-web
+    newTag: v0.0.0 # release-web-tag

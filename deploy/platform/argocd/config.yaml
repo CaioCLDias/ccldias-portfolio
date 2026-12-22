@@ -1,0 +1,19 @@
+# TLS ends at Caddy (Cloudflare in front), so the UI is served over plain HTTP inside the cluster.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+data:
+  server.insecure: "true"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+data:
+  url: https://argocd.ccldias.com
+  admin.enabled: "true"
+  statusbadge.enabled: "true"
+  # Poll the repository every 2 minutes (no webhook into the cluster).
+  timeout.reconciliation: 120s
+  exec.enabled: "false"
