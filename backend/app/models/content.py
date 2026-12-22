@@ -42,6 +42,7 @@ class Project(TimestampMixin, Base):
     kind: Mapped[ProjectKind] = mapped_column(str_enum(ProjectKind))
     url: Mapped[str | None] = mapped_column(String(500))
     repository_url: Mapped[str | None] = mapped_column(String(500))
+    image_url: Mapped[str | None] = mapped_column(String(500))
     technologies: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list)
     featured: Mapped[bool] = mapped_column(Boolean, default=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)

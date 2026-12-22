@@ -69,6 +69,7 @@ def _project(slug: str, name: str, description: str) -> ProjectOut:
         details=f"{name} details.",
         url=None,
         repository_url=f"https://github.com/example/{slug}",
+        image_url=None,
         technologies=["Python"],
         featured=True,
     )

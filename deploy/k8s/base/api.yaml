@@ -56,12 +56,17 @@ spec:
                 name: api-site
             - secretRef:
                 name: api-secrets
+            # R2 keys for image uploads; optional, so the API still starts before they are sealed.
+            - secretRef:
+                name: media-secrets
+                optional: true
           resources:
             requests:
               cpu: 50m
               memory: 160Mi
             limits:
-              memory: 320Mi
+              # Headroom for decoding an uploaded photo.
+              memory: 512Mi
           startupProbe:
             httpGet:
               path: /api/health

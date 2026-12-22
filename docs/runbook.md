@@ -78,6 +78,23 @@ kubectl -n portfolio exec -it deploy/api -- python -m app.cli seed --email conta
 kubectl -n portfolio exec -it deploy/api -- python -m app.cli purge-chat-questions --days 90
 ```
 
+## Image uploads (Cloudflare R2)
+
+Uploads from the admin go to the R2 bucket `ccldias-media` and are served from
+`https://cdn.ccldias.com` (custom domain, proxied; the `r2.dev` URL stays off). The API
+re-encodes every upload as WebP without metadata, so phone photos lose their GPS position.
+
+The keys live in their own Sealed Secret, `media-secrets`; without it the API still starts and
+uploads answer `storage_not_configured`. To create or rotate it:
+
+1. Cloudflare → R2 → Manage API tokens → **Create Account API token**: Object Read & Write, only the
+   `ccldias-media` bucket. Keep the Access Key ID and Secret in the password manager.
+2. On the VPS: `bash seal-media-secret.sh /tmp/sealed` (prompts for the S3 endpoint and the two
+   keys, echoes nothing). It touches no other secret, so it is safe to run again.
+3. Copy `/tmp/sealed/media-secrets.yaml` to `deploy/k8s/overlays/prod/sealed-secrets/`, add it to
+   that folder's `kustomization.yaml`, commit and let Argo CD sync; then
+   `kubectl -n portfolio rollout restart deploy/api`. When rotating, delete the old token in R2.
+
 ## Rotate secrets
 
 Production secrets are Sealed Secrets in `deploy/k8s/overlays/prod/sealed-secrets/` and

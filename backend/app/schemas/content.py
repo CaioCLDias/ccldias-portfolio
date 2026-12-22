@@ -42,6 +42,7 @@ class ProjectOut(PublicModel):
     details: str
     url: str | None
     repository_url: str | None
+    image_url: str | None = None
     technologies: list[str]
     featured: bool
 

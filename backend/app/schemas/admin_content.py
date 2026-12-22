@@ -58,6 +58,7 @@ class ProjectFields(EntityFields):
     kind: ProjectKind
     url: WebUrl | None = None
     repository_url: WebUrl | None = None
+    image_url: WebUrl | None = None
     technologies: list[Technology] = Field(default_factory=list, max_length=30)
     featured: bool = False
     sort_order: SortOrder = 0
