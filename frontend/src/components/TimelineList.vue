@@ -17,13 +17,13 @@ defineProps<{ entries: TimelineEntry[] }>()
       :key="entry.key"
       class="timeline-item"
     >
-      <h3 class="text-2xl font-bold text-accent">
+      <h3 class="text-2xl font-bold text-gray-50">
         {{ entry.title }}
       </h3>
       <p class="text-lg">
         {{ entry.subtitle }}
       </p>
-      <p class="text-sm text-gray-400">
+      <p class="font-mono text-sm text-gray-400">
         {{ entry.period }}
       </p>
       <p

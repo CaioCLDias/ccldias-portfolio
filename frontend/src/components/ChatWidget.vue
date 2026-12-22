@@ -63,14 +63,20 @@ function statusNote(message: ChatMessage): string | undefined {
 
 <template>
   <section
-    class="rounded-lg bg-gray-800 p-4 md:p-6"
+    class="rounded-lg border border-surface-line bg-surface-raised p-4 md:p-6"
     :aria-labelledby="`${id}-title`"
   >
     <h2
       :id="`${id}-title`"
-      class="section-title mb-1"
+      class="mb-1 text-3xl font-bold text-gray-50"
     >
-      {{ t('chat.title') }}
+      <span
+        aria-hidden="true"
+        class="mr-2 font-mono font-normal text-accent"
+      >&gt;</span>{{ t('chat.title') }}<span
+        aria-hidden="true"
+        class="terminal-cursor"
+      >▍</span>
     </h2>
     <p class="text-gray-300">
       {{ t('chat.intro') }}
@@ -91,7 +97,7 @@ function statusNote(message: ChatMessage): string | undefined {
         v-for="message in messages"
         :key="message.id"
         :aria-busy="message.status === 'streaming'"
-        :class="message.role === 'user' ? 'ml-4 bg-blue-900/60 md:ml-8' : 'mr-4 bg-gray-900 md:mr-8'"
+        :class="message.role === 'user' ? 'ml-4 border border-accent/30 bg-accent/10 md:ml-8' : 'mr-4 bg-surface-raised md:mr-8'"
         class="rounded-lg px-3 py-3 md:px-4"
       >
         <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -129,7 +135,7 @@ function statusNote(message: ChatMessage): string | undefined {
             >
               <RouterLink
                 :to="sourceLink(source)"
-                class="link text-blue-300"
+                class="link"
               >
                 {{ source.label }}
               </RouterLink>

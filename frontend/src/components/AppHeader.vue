@@ -14,7 +14,7 @@ const links = [
 </script>
 
 <template>
-  <header class="print:hidden fixed inset-x-0 top-0 z-40 border-b border-gray-700 bg-[#1a1a1a]/95 backdrop-blur">
+  <header class="print:hidden fixed inset-x-0 top-0 z-40 border-b border-surface-line bg-surface/90 backdrop-blur">
     <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 p-3">
       <nav
         :aria-label="t('nav.main')"
@@ -38,9 +38,9 @@ const links = [
 
 <style scoped>
 .nav-link {
-  @apply rounded px-3 py-2 text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent;
+  @apply rounded px-3 py-2 text-gray-400 transition-colors hover:text-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent;
 }
 .nav-link--active {
-  @apply bg-blue-600 hover:bg-blue-600;
+  @apply text-accent underline decoration-2 underline-offset-8 hover:text-accent;
 }
 </style>

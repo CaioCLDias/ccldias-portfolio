@@ -30,7 +30,7 @@ useDocumentMeta(() => ({ title: project.value?.name, description: project.value?
     >
       <RouterLink
         to="/projects"
-        class="link text-blue-300"
+        class="link"
       >← {{ t('projects.back') }}</RouterLink>
       <h1 class="mb-2 mt-6 text-4xl font-bold">
         {{ project.name }}
@@ -55,7 +55,7 @@ useDocumentMeta(() => ({ title: project.value?.name, description: project.value?
           <li
             v-for="tech in project.technologies"
             :key="tech"
-            class="rounded bg-gray-800 px-2 py-1 text-sm"
+            class="code-tag"
           >
             {{ tech }}
           </li>
