@@ -169,3 +169,31 @@ def test_accepts_complete_exchanges_as_history(app: FastAPI, client: TestClient)
 
     assert response.status_code == 200
     assert [t.role for t in model.conversations[0]] == ["user", "assistant", "user"]
+
+
+def test_trusts_the_configured_client_ip_header(
+    app: FastAPI, client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "client_ip_header", "X-Client-IP")
+    monkeypatch.setattr(get_settings(), "chat_rate_limit", "1/hour")
+    use(app, chat_service(ScriptedChatModel([Say("ok")])))
+
+    def ask(ip: str) -> int:
+        return client.post("/api/v1/chat", json=QUESTION, headers={"X-Client-IP": ip}).status_code
+
+    assert [ask("203.0.113.1"), ask("203.0.113.1"), ask("203.0.113.2")] == [200, 429, 200]
+
+
+def test_ignores_a_client_ip_header_that_is_not_an_ip(
+    app: FastAPI, client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "client_ip_header", "X-Client-IP")
+    monkeypatch.setattr(get_settings(), "chat_rate_limit", "1/hour")
+    use(app, chat_service(ScriptedChatModel([Say("ok")])))
+
+    def ask(value: str) -> int:
+        return client.post(
+            "/api/v1/chat", json=QUESTION, headers={"X-Client-IP": value}
+        ).status_code
+
+    assert [ask("not-an-ip"), ask("also-not")] == [200, 429]

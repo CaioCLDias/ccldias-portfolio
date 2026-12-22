@@ -1,0 +1,29 @@
+# Argo CD only deploys from this repository, into the namespaces it owns.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ccldias
+  namespace: argocd
+spec:
+  description: Caio's portfolio and its shared platform pieces
+  sourceRepos:
+    - https://github.com/CaioCLDias/ccldias-portfolio.git
+    - https://traefik.github.io/charts
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: portfolio
+    - server: https://kubernetes.default.svc
+      namespace: redis
+    - server: https://kubernetes.default.svc
+      namespace: traefik
+    - server: https://kubernetes.default.svc
+      namespace: kube-system
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding

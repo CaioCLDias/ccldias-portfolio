@@ -1,0 +1,18 @@
+# argocd.ccldias.com: Cloudflare Access (only Caio's e-mail) → Caddy → Traefik → argocd-server.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-server
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: argocd.ccldias.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  name: http

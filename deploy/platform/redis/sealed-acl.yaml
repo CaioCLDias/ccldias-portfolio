@@ -1,0 +1,5 @@
+# Placeholder replaced by deploy/scripts/seal-secrets.sh once the cluster exists: a SealedSecret
+# named redis-acl with the key users.acl.
+apiVersion: v1
+kind: List
+items: []
