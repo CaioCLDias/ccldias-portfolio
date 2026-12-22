@@ -11,7 +11,7 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
 </script>
 
 <template>
-  <article class="flex h-full flex-col justify-between rounded-lg bg-gray-800 p-4">
+  <article class="flex h-full flex-col justify-between rounded-lg border border-surface-line bg-surface-raised p-4 transition-colors hover:border-accent/50">
     <div>
       <h3 class="mb-2 text-xl font-bold text-white">
         {{ project.name }}
@@ -26,7 +26,7 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
         :href="project.url"
         target="_blank"
         rel="noopener noreferrer"
-        class="link text-blue-300"
+        class="link"
         :aria-label="label('projects.site')"
       >
         {{ t('projects.site') }}
@@ -36,14 +36,14 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
         :href="project.repository_url"
         target="_blank"
         rel="noopener noreferrer"
-        class="link text-green-300"
+        class="link"
         :aria-label="label('projects.repository')"
       >
         {{ t('projects.repository') }}
       </a>
       <RouterLink
         :to="{ name: 'project', params: { slug: project.slug } }"
-        class="link text-yellow-300"
+        class="link"
         :aria-label="label('projects.details')"
       >
         {{ t('projects.details') }}

@@ -25,6 +25,13 @@ const experience = computed(() =>
   timelines.experiences(resume.value?.experiences.slice(0, 3) ?? [], 'summary'),
 )
 
+// A quiet nod to the trade: the first name, one byte per letter.
+const nameInBinary = computed(() =>
+  [...(resume.value?.profile.full_name.split(' ')[0] ?? '')]
+    .map((char) => char.charCodeAt(0).toString(2).padStart(8, '0'))
+    .join(' '),
+)
+
 useDocumentMeta(() => ({
   description: resume.value
     ? t('meta.description', { name: resume.value.profile.full_name, headline: resume.value.profile.headline })
@@ -40,15 +47,25 @@ useDocumentMeta(() => ({
     @retry="reload"
   >
     <template v-if="resume">
-      <section class="flex flex-col-reverse items-center gap-8 md:flex-row md:justify-between">
+      <section class="relative flex flex-col-reverse items-center gap-8 py-6 md:flex-row md:justify-between">
+        <div
+          aria-hidden="true"
+          class="grid-backdrop pointer-events-none absolute inset-0 -z-10"
+        />
         <div>
-          <h1 class="mb-2 text-5xl font-bold">
+          <p
+            aria-hidden="true"
+            class="mb-3 select-none font-mono text-xs tracking-widest text-gray-700"
+          >
+            {{ nameInBinary }}
+          </p>
+          <h1 class="mb-2 text-5xl font-bold text-gray-50">
             {{ resume.profile.full_name }}
           </h1>
-          <p class="mb-4 text-xl text-accent">
+          <p class="eyebrow mb-4 text-base">
             {{ resume.profile.headline }}
           </p>
-          <p class="text-xl leading-relaxed">
+          <p class="max-w-prose text-lg leading-relaxed text-gray-300">
             {{ resume.profile.summary }}
           </p>
         </div>
@@ -84,7 +101,7 @@ useDocumentMeta(() => ({
         </ul>
         <RouterLink
           to="/projects"
-          class="link mt-4 inline-block text-blue-300"
+          class="link mt-4 inline-block"
         >{{ t('home.seeAllProjects') }}</RouterLink>
       </section>
 
@@ -101,7 +118,7 @@ useDocumentMeta(() => ({
         <TimelineList :entries="experience" />
         <RouterLink
           to="/about"
-          class="link inline-block text-blue-300"
+          class="link inline-block"
         >{{ t('home.seeMore') }}</RouterLink>
       </section>
     </template>

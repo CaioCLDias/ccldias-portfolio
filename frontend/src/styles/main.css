@@ -4,7 +4,15 @@
 
 @layer base {
   body {
-    @apply bg-surface font-sans text-white antialiased;
+    @apply bg-surface font-sans text-gray-100 antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight;
+  }
+  ::selection {
+    @apply bg-accent text-accent-ink;
   }
   :focus-visible {
     @apply outline outline-2 outline-offset-2 outline-accent;
@@ -13,10 +21,26 @@
 
 @layer components {
   .link {
-    @apply rounded underline-offset-4 hover:underline;
+    @apply rounded text-accent underline-offset-4 hover:text-accent-strong hover:underline;
   }
   .btn-primary {
-    @apply rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply rounded bg-accent px-4 py-2 font-semibold text-accent-ink hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .eyebrow {
+    @apply font-mono text-sm text-accent;
+  }
+  .code-tag {
+    @apply rounded border border-surface-line bg-surface-raised px-2 py-0.5 font-mono text-sm text-gray-200;
+  }
+  .terminal-cursor {
+    @apply ml-1 inline-block font-normal text-accent motion-safe:animate-[blink_1.1s_steps(1)_infinite];
+  }
+  .grid-backdrop {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse at 30% 40%, black 20%, transparent 75%);
   }
   .btn-secondary {
     @apply rounded border border-gray-500 px-4 py-2 text-white hover:bg-white/10;
@@ -28,7 +52,17 @@
     @apply w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 placeholder-gray-500 focus:border-accent;
   }
   .section-title {
-    @apply mb-4 text-3xl font-bold text-accent;
+    @apply mb-4 text-3xl font-bold text-gray-50;
+  }
+  .section-title::before {
+    @apply mr-2 font-mono text-xl font-normal text-accent;
+    content: '//';
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
   }
 }
 
