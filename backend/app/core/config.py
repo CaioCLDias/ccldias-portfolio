@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     chat_global_rate_limit: str = "300/day"
     site_url: str = "http://localhost:5173"
 
+    # Cloudflare R2 (S3 API). Without the keys, image uploads are disabled, not broken.
+    r2_endpoint_url: str | None = None
+    r2_access_key_id: SecretStr | None = None
+    r2_secret_access_key: SecretStr | None = None
+    r2_bucket: str = "ccldias-media"
+    media_public_base_url: str = "https://cdn.ccldias.com"
+
     session_ttl_minutes: int = Field(default=480, ge=5, le=7 * 24 * 60)
     login_rate_limit: str = "5/minute;20/hour"
     rate_limit_storage_uri: str = "memory://"
@@ -49,7 +56,13 @@ class Settings(BaseSettings):
     def is_prod(self) -> bool:
         return self.env == "prod"
 
-    @field_validator("anthropic_api_key", mode="before")
+    @field_validator(
+        "anthropic_api_key",
+        "r2_access_key_id",
+        "r2_secret_access_key",
+        "r2_endpoint_url",
+        mode="before",
+    )
     @classmethod
     def _blank_key_means_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value

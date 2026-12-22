@@ -140,6 +140,7 @@ def _project_out(p: Project, t: LocalizedTexts) -> ProjectOut:
         details=t["details"],
         url=p.url,
         repository_url=p.repository_url,
+        image_url=p.image_url,
         technologies=list(p.technologies),
         featured=p.featured,
     )

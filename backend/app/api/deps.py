@@ -15,6 +15,8 @@ from app.core.security import Argon2PasswordHasher, FernetCipher, PyOtpTotp, new
 from app.domain.locale import Locale
 from app.integrations.anthropic_chat import AnthropicChatModel
 from app.integrations.anthropic_translator import AnthropicTranslator
+from app.integrations.images import PillowImageNormalizer
+from app.integrations.object_storage import DisabledObjectStorage, R2ObjectStorage
 from app.models import Certification, Education, Experience, Profile, Skill
 from app.repositories.admin import (
     SqlAlchemyAdminSessionRepository,
@@ -23,6 +25,7 @@ from app.repositories.admin import (
 )
 from app.repositories.chat import SqlAlchemyQuestionLog
 from app.repositories.content import SqlAlchemyContentRepository, SqlAlchemyProjectRepository
+from app.repositories.media import SqlAlchemyMediaRepository, SqlAlchemyMediaUsage
 from app.repositories.translations import (
     SqlAlchemyTranslationRepository,
     SqlAlchemyTranslationStore,
@@ -33,6 +36,7 @@ from app.services.auth import AuthDependencies, AuthService
 from app.services.chat import ChatDependencies, ChatModel, ChatService, DailyIpHasher
 from app.services.health import DatabaseProbe, HealthService
 from app.services.localization import ContentLocalizer
+from app.services.media import ImageNormalizer, MediaDependencies, MediaService, ObjectStorage
 from app.services.ports import SystemClock
 from app.services.public_content import ContentReaders, PublicContentService
 from app.services.translation import DisabledTranslator, TranslationService, Translator
@@ -218,3 +222,50 @@ def get_chat_service(
 
 
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
+
+
+def get_image_normalizer() -> ImageNormalizer:
+    return PillowImageNormalizer()
+
+
+@lru_cache
+def _r2_storage(
+    endpoint_url: str, access_key_id: str, secret_access_key: str, bucket: str, public_base_url: str
+) -> R2ObjectStorage:
+    return R2ObjectStorage(endpoint_url, access_key_id, secret_access_key, bucket, public_base_url)
+
+
+def get_object_storage(settings: SettingsDep) -> ObjectStorage:
+    endpoint, key_id, secret = (
+        settings.r2_endpoint_url,
+        settings.r2_access_key_id,
+        settings.r2_secret_access_key,
+    )
+    if not (endpoint and key_id and secret):
+        return DisabledObjectStorage()
+    return _r2_storage(
+        endpoint,
+        key_id.get_secret_value(),
+        secret.get_secret_value(),
+        settings.r2_bucket,
+        settings.media_public_base_url,
+    )
+
+
+def get_media_service(
+    session: DbSession,
+    normalizer: Annotated[ImageNormalizer, Depends(get_image_normalizer)],
+    storage: Annotated[ObjectStorage, Depends(get_object_storage)],
+) -> MediaService:
+    return MediaService(
+        MediaDependencies(
+            normalizer=normalizer,
+            storage=storage,
+            repository=SqlAlchemyMediaRepository(session),
+            usage=SqlAlchemyMediaUsage(session),
+            transaction=session,
+        )
+    )
+
+
+MediaServiceDep = Annotated[MediaService, Depends(get_media_service)]

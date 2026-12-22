@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Response
 
-from app.api.v1.admin import auth, translations
+from app.api.v1.admin import auth, media, translations
 from app.api.v1.admin.content import RESOURCES, content_router
 
 
@@ -13,6 +13,7 @@ def build_admin_router() -> APIRouter:
     router = APIRouter(prefix="/api/v1/admin", dependencies=[Depends(no_store)])
     router.include_router(auth.router)
     router.include_router(translations.router)
+    router.include_router(media.router)
     for resource in RESOURCES:
         router.include_router(content_router(resource))
     return router
