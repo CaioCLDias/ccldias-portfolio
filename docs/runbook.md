@@ -115,14 +115,18 @@ Done once, in this order. Each step on the VPS is shown to Caio and run only aft
 ### 1. Cloudflare (Caio, in the dashboard)
 
 1. Add `ccldias.com` to Cloudflare (Free plan). Compare the imported records with the Hostinger DNS
-   zone one by one (A, AAAA, CNAME, MX, TXT for SPF/DKIM/DMARC).
+   zone one by one (A, AAAA, CNAME, MX, TXT for SPF/DKIM/DMARC): the scan misses records (it missed
+   `ia-hml`). Records for other servers stay **DNS only**, as they were.
 2. `ia-hml` → `76.13.67.236`, **DNS only** (grey cloud). `ccldias.com` and `www` keep their current
    values until the switch (step 7). Add `next` and `argocd` → `76.13.67.236`, **Proxied**.
 3. SSL/TLS → **Full (strict)**; Edge Certificates → Always Use HTTPS on, minimum TLS 1.2.
 4. At Hostinger: turn DNSSEC off if it is on, and change the nameservers to the two Cloudflare
    shows. Wait until Cloudflare says **Active**. Then DNSSEC can be enabled in Cloudflare.
-5. SSL/TLS → Origin Server → **Create certificate** for `ccldias.com, *.ccldias.com` (15 years). Keep
-   the private key: it goes to `/etc/caddy/certs/` on the VPS (step 2.6) and nowhere else.
+5. SSL/TLS → Origin Server → **Create certificate** for `ccldias.com`, `www.ccldias.com`,
+   `next.ccldias.com`, `argocd.ccldias.com` (15 years). **No wildcard:** Caddy serves a loaded
+   certificate to every name it matches, so `*.ccldias.com` replaced `ia-hml`'s public Let's Encrypt
+   certificate and broke it. Keep the private key: it goes to `/etc/caddy/certs/` on the VPS
+   (step 2.6) and nowhere else.
 6. Speed / Scrape Shield: Rocket Loader and Email Obfuscation **off** (they inject scripts that the
    site's Content-Security-Policy blocks). Leave Bot Fight Mode off: it challenges the release
    workflow's health check and cannot be bypassed on the Free plan.
@@ -131,8 +135,9 @@ Done once, in this order. Each step on the VPS is shown to Caio and run only aft
 8. Zero Trust → Access → Applications → Self-hosted: `argocd.ccldias.com`, `ccldias.com/admin`,
    `ccldias.com/api/v1/admin`, `next.ccldias.com/admin`, `next.ccldias.com/api/v1/admin`. Policy:
    Allow, include Caio's e-mail (one-time PIN); add a rule requiring country Brazil.
-9. SSL/TLS → Origin Server → **Authenticated Origin Pulls** on (zone-level), only after Caddy
-   requires it (step 2.6), so both ends switch together.
+9. SSL/TLS → Origin Server → Authenticated Origin Pulls → **Global** on (Cloudflare's shared client
+   certificate; "Zone-level" there means uploading your own), only after Caddy requires it
+   (step 2.6). Until it is on, the proxied hosts answer 520.
 
 ### 2. VPS
 
@@ -151,9 +156,15 @@ Done once, in this order. Each step on the VPS is shown to Caio and run only aft
 6. Caddy: copy the Origin CA certificate and key to `/etc/caddy/certs/` (`root:caddy`, `640`), add
    Cloudflare's origin-pull CA as `cloudflare-origin-pull-ca.pem`, copy
    `deploy/caddy/ccldias.com.caddy` to `/etc/caddy/sites/`, add `import sites/*.caddy` as the last
-   line of `/etc/caddy/Caddyfile`, then `caddy validate --config /etc/caddy/Caddyfile` and only if
-   it passes `systemctl reload caddy`. Check `ia-hml` still answers.
-7. Firewall: allow 443 (and 80) only from Cloudflare's ranges, next to the existing `ia-hml` rules.
+   line of `/etc/caddy/Caddyfile`, then validate **as the caddy user**
+   (`sudo -u caddy HOME=/var/lib/caddy caddy validate --config /etc/caddy/Caddyfile`: run as root it
+   creates the log file owned by root and the reload then fails) and only if it passes
+   `systemctl reload caddy`. Right after, check `ia-hml` still serves its Let's Encrypt certificate
+   (`openssl s_client -servername ia-hml.ccldias.com`) and restore the backup if not.
+7. Firewall: allow 443 from each range in `https://www.cloudflare.com/ips-v4` and `ips-v6`
+   (`ufw allow proto tcp from <range> to any port 443 comment cloudflare`), next to the existing
+   `ia-hml` rules. SSH is `LIMIT` in ufw: more than 6 connections in 30 seconds are dropped for a
+   while, so batch commands into one session.
 8. CrowdSec (SSH and Caddy logs, firewall bouncer) and fail2ban for SSH.
 
 ### 3. GitHub (Caio)
