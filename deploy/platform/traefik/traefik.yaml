@@ -18,6 +18,12 @@ spec:
   valuesContent: |-
     deployment:
       replicas: 1
+    # A single node and a hostPort: the old pod must free 8081 before the new one can schedule.
+    updateStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxUnavailable: 1
+        maxSurge: 0
     service:
       enabled: false
     ingressClass:
