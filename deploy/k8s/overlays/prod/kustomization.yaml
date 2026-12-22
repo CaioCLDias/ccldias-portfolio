@@ -15,6 +15,6 @@ configMapGenerator:
 # The release workflow updates these tags; Argo CD deploys whatever is committed here.
 images:
   - name: ghcr.io/caiocldias/ccldias-api
-    newTag: v0.0.0 # release-api-tag
+    newTag: v0.1.1 # release-api-tag
   - name: ghcr.io/caiocldias/ccldias-web
-    newTag: v0.0.0 # release-web-tag
+    newTag: v0.1.1 # release-web-tag
