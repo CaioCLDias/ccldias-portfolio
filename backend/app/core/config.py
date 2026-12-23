@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     chat_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
     chat_tool_rounds: int = Field(default=2, ge=0, le=5)
     chat_rate_limit: str = "10/hour"
-    chat_global_rate_limit: str = "300/day"
+    chat_global_rate_limit: str = "100/day"
     site_url: str = "http://localhost:5173"
 
     # Cloudflare R2 (S3 API). Without the keys, image uploads are disabled, not broken.

@@ -18,6 +18,7 @@ class Profile(TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(254))
     avatar_url: Mapped[str | None] = mapped_column(String(500))
+    about_image_url: Mapped[str | None] = mapped_column(String(500))
     github_url: Mapped[str | None] = mapped_column(String(500))
     linkedin_url: Mapped[str | None] = mapped_column(String(500))
 

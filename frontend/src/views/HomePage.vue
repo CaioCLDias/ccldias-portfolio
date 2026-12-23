@@ -6,6 +6,7 @@ import avatar from '@/assets/images/avatar.webp'
 import AsyncContent from '@/components/AsyncContent.vue'
 import CodeAssignment from '@/components/CodeAssignment.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
+import ContactBlock from '@/components/ContactBlock.vue'
 import SectionTitle from '@/components/SectionTitle.vue'
 import TimelineList from '@/components/TimelineList.vue'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
@@ -133,6 +134,11 @@ useDocumentMeta(() => ({
           class="link inline-block"
         >{{ t('home.seeMore') }}</RouterLink>
       </section>
+
+      <ContactBlock
+        :profile="resume.profile"
+        class="mt-16"
+      />
     </template>
   </AsyncContent>
 </template>

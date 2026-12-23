@@ -102,6 +102,7 @@ def test_without_api_key_the_chat_is_unavailable(app: FastAPI, client: TestClien
             ],
         },
         {"question": "Hi", "extra": True},
+        {"question": "Hi", "mode": "pirate"},
     ],
 )
 def test_rejects_invalid_payloads(
@@ -197,3 +198,14 @@ def test_ignores_a_client_ip_header_that_is_not_an_ip(
         ).status_code
 
     assert [ask("not-an-ip"), ask("also-not")] == [200, 429]
+
+
+def test_the_mode_picks_the_persona(app: FastAPI, client: TestClient) -> None:
+    model = ScriptedChatModel([Say("Hi"), Say("Hi")])
+    use(app, chat_service(model))
+
+    client.post("/api/v1/chat", json=QUESTION)
+    client.post("/api/v1/chat", json={**QUESTION, "mode": "interview"})
+
+    assert "Aurora" in model.prompts[0].persona
+    assert "Lua" in model.prompts[1].persona

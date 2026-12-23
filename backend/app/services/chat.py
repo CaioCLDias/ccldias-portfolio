@@ -22,6 +22,7 @@ from app.domain.chat import (
     MAX_QUESTION_LENGTH,
     ChatCompleted,
     ChatEvent,
+    ChatMode,
     ChatTurn,
     DeclineReason,
     FinishReason,
@@ -36,7 +37,7 @@ from app.domain.chat import (
 )
 from app.domain.locale import Locale
 from app.schemas.content import ResumeOut
-from app.services.chat_prompt import instructions, render_context
+from app.services.chat_prompt import instructions, persona, render_context
 from app.services.chat_tools import PortfolioToolbox
 from app.services.ports import Clock
 
@@ -71,10 +72,12 @@ class InvalidQuestionError(BusinessRuleViolationError):
 
 @dataclass(frozen=True, slots=True)
 class ChatPrompt:
-    """Fixed per site language and day, so the model integration can cache it."""
+    """`instructions` and `context` are fixed per site language and day, so the model integration
+    can cache them; `persona` is small and comes after them, so switching mode keeps the cache."""
 
     instructions: str
     context: str
+    persona: str
 
 
 class Toolbox(Protocol):
@@ -177,7 +180,12 @@ class ChatService:
         self._deps = deps
 
     def ask(
-        self, question: str, history: Sequence[ChatTurn], locale: Locale, client_ip: str
+        self,
+        question: str,
+        history: Sequence[ChatTurn],
+        locale: Locale,
+        client_ip: str,
+        mode: ChatMode = ChatMode.NORMAL,
     ) -> Generator[ChatEvent]:
         """Validates and prepares eagerly (errors surface before any streaming starts), then
         returns the lazy stream of answer events."""
@@ -187,7 +195,7 @@ class ChatService:
         text = clean_question(question)
         resume = self._deps.content.resume(locale)
         now = self._deps.clock.now()
-        prompt = ChatPrompt(instructions(locale), render_context(resume, now.date()))
+        prompt = ChatPrompt(instructions(locale), render_context(resume, now.date()), persona(mode))
         toolbox = PortfolioToolbox(resume, self._deps.site_url)
         conversation = [*history[-MAX_HISTORY_TURNS:], ChatTurn("user", text)]
         ip_hash = self._deps.ip_hasher.digest(client_ip, now.date())

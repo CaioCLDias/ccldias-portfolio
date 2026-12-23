@@ -75,5 +75,5 @@ def chat(
     request: Request, body: ChatIn, service: ChatServiceDep, lang: LocaleQuery = DEFAULT_LANG
 ) -> StreamingResponse:
     history = [ChatTurn(turn.role, turn.content) for turn in body.history]
-    events = service.ask(body.question, history, lang, client_ip(request))
+    events = service.ask(body.question, history, lang, client_ip(request), body.mode)
     return StreamingResponse(chat_sse(events), media_type="text/event-stream", headers=SSE_HEADERS)

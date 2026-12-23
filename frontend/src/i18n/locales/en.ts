@@ -15,6 +15,7 @@ const en = {
     seeMore: 'Full experience history',
     avatarAlt: 'Photo of {name}',
   },
+  contact: { title: 'Let\'s talk', email: 'E-mail', resume: 'Resume' },
   about: { title: 'About me', experience: 'Experience', education: 'Education', illustrationAlt: 'Illustration of {name}' },
   projects: {
     title: 'Projects',
@@ -39,7 +40,7 @@ const en = {
   },
   chat: {
     title: 'Ask about Caio',
-    intro: 'Questions about Caio\'s experience, projects or stack? Ask the assistant.',
+    intro: 'Aurora and Lua, Caio\'s cats, answer questions about his experience, projects and stack.',
     notice: 'Answers are AI-generated from this portfolio and may contain mistakes.',
     suggestions: 'Suggested questions',
     q1: 'What does Caio work on today?',
@@ -47,7 +48,7 @@ const en = {
     q3: 'Which technologies does he know best?',
     q4: 'Can I see his resume?',
     label: 'Your question',
-    placeholder: 'Ask about experience, projects or skills…',
+    placeholder: 'Ask {name} about experience, projects or skills…',
     hint: 'Enter sends, Shift+Enter adds a line.',
     send: 'Send',
     stop: 'Stop',
@@ -59,6 +60,20 @@ const en = {
     truncated: 'The answer was cut short.',
     counter: '{count} of {max} characters',
     rateLimited: 'You have asked a lot of questions in a short time. Please try again later.',
+    persona: 'Who answers',
+    newConversation: 'New conversation',
+    open: 'Chat with {name}',
+    close: 'Close the chat',
+    personas: {
+      normal: {
+        tagline: 'Conversation mode: answers with context.',
+        greeting: 'Hi! I\'m Aurora, Caio\'s cat and copilot on this site. Ask me about his experience, projects or stack.',
+      },
+      interview: {
+        tagline: 'Interview mode: straight to the point, with evidence.',
+        greeting: 'I\'m Lua, Caio\'s other cat. In interview mode I answer directly, with evidence and sources. Which role are you hiring for?',
+      },
+    },
   },
   notFound: { title: 'Page not found', back: 'Go to the home page' },
   meta: {
@@ -128,6 +143,7 @@ const en = {
       full_name: 'Full name',
       email: 'Public e-mail',
       avatar_url: 'Avatar',
+      about_image_url: 'About page image',
       github_url: 'GitHub URL',
       linkedin_url: 'LinkedIn URL',
       company: 'Company',

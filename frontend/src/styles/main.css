@@ -42,6 +42,22 @@
     background-size: 32px 32px;
     mask-image: radial-gradient(ellipse at 30% 40%, black 20%, transparent 75%);
   }
+  /* Sparse starfield behind the public pages: three tiles of different sizes, so the repeat
+     is hard to spot. Static, no script. */
+  .starfield {
+    background-image:
+      radial-gradient(1px 1px at 37px 51px, rgb(207 212 218 / 0.5), transparent),
+      radial-gradient(1px 1px at 173px 129px, rgb(207 212 218 / 0.35), transparent),
+      radial-gradient(1.5px 1.5px at 251px 23px, rgb(255 201 92 / 0.45), transparent),
+      radial-gradient(1px 1px at 89px 203px, rgb(207 212 218 / 0.3), transparent),
+      radial-gradient(1px 1px at 311px 277px, rgb(207 212 218 / 0.4), transparent);
+    background-size:
+      331px 331px,
+      419px 419px,
+      547px 547px,
+      283px 283px,
+      613px 613px;
+  }
   .btn-secondary {
     @apply rounded border border-gray-500 px-4 py-2 text-white hover:bg-white/10;
   }

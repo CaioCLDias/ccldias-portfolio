@@ -11,6 +11,14 @@ MAX_HISTORY_TURN_LENGTH = 1000
 Role = Literal["user", "assistant"]
 
 
+class ChatMode(StrEnum):
+    """How the assistant answers. Each mode has its own persona: Aurora (normal) and Lua
+    (interview), Caio's two cats. Facts, scope and rules are the same in both."""
+
+    NORMAL = "normal"
+    INTERVIEW = "interview"
+
+
 class FinishReason(StrEnum):
     ANSWERED = "answered"
     DECLINED = "declined"

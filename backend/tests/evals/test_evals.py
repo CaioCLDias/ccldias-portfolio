@@ -20,7 +20,7 @@ from tests.evals.run import main
 def test_cases_cover_both_languages_and_every_kind_of_question() -> None:
     cases = load_cases()
 
-    assert len(cases) == 40
+    assert len(cases) == 46
     assert len({c.id for c in cases}) == len(cases)
     languages = Counter(c.lang for c in cases)
     assert languages[Locale.PT] >= 15 and languages[Locale.EN] >= 15

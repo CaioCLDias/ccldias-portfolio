@@ -1,217 +1,67 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { RouteLocationRaw } from 'vue-router'
 
-import { MAX_QUESTION_LENGTH, type ChatApi } from '@/api/chat'
-import type { ChatSource } from '@/api/types'
-import { useChat, type ChatMessage } from '@/composables/useChat'
-import { useErrorMessage } from '@/composables/useErrorMessage'
-import { useLocale } from '@/composables/useLocale'
+import type { ChatApi } from '@/api/chat'
+import ChatConversation from '@/components/chat/ChatConversation.vue'
+import ChatPersonaSwitch from '@/components/chat/ChatPersonaSwitch.vue'
+import { useChatStore } from '@/stores/chat'
 
-const props = defineProps<{ api?: ChatApi }>()
+defineProps<{ api?: ChatApi }>()
 
 const { t } = useI18n()
-const errorMessage = useErrorMessage()
-const { locale } = useLocale()
-const { messages, busy, ask, stop } = useChat(() => locale.value, props.api)
-
+const chat = useChatStore()
 const id = useId()
-const draft = ref('')
-const input = ref<HTMLTextAreaElement>()
-const log = ref<HTMLOListElement>()
-const suggestions = computed(() => [t('chat.q1'), t('chat.q2'), t('chat.q3'), t('chat.q4')])
-const canSend = computed(() => !busy.value && draft.value.trim().length > 0)
+const section = ref<HTMLElement>()
+let observer: IntersectionObserver | undefined
 
-async function send(question = draft.value): Promise<void> {
-  if (busy.value || !question.trim()) return
-  draft.value = ''
-  const done = ask(question)
-  await scrollToEnd()
-  await done
-  await scrollToEnd()
-  input.value?.focus()
-}
+/** While this section is on screen, the floating launcher stays hidden. */
+onMounted(() => {
+  if (typeof IntersectionObserver === 'undefined' || !section.value) return
+  observer = new IntersectionObserver(([entry]) => {
+    chat.inlineVisible = entry?.isIntersecting ?? false
+  })
+  observer.observe(section.value)
+})
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-    event.preventDefault()
-    void send()
-  }
-}
-
-async function scrollToEnd(): Promise<void> {
-  await nextTick()
-  log.value?.scrollTo?.({ top: log.value.scrollHeight })
-}
-
-function sourceLink(source: ChatSource): RouteLocationRaw {
-  if (source.kind === 'project') return { name: 'project', params: { slug: source.ref } }
-  if (source.kind === 'resume') return { name: 'resume' }
-  return { name: 'about' }
-}
-
-function statusNote(message: ChatMessage): string | undefined {
-  if (message.status === 'stopped') return t('chat.stopped')
-  if (message.status === 'truncated') return t('chat.truncated')
-  if (message.status !== 'error') return undefined
-  return message.error?.code === 'rate_limited'
-    ? t('chat.rateLimited')
-    : errorMessage(message.error)
-}
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  chat.inlineVisible = false
+})
 </script>
 
 <template>
   <section
+    ref="section"
     class="rounded-lg border border-surface-line bg-surface-raised p-4 md:p-6"
     :aria-labelledby="`${id}-title`"
   >
-    <h2
-      :id="`${id}-title`"
-      class="mb-1 text-3xl font-bold text-gray-50"
-    >
-      <span
-        aria-hidden="true"
-        class="mr-2 font-mono font-normal text-accent"
-      >&gt;</span>{{ t('chat.title') }}<span
-        aria-hidden="true"
-        class="terminal-cursor"
-      >▍</span>
-    </h2>
-    <p class="text-gray-300">
-      {{ t('chat.intro') }}
-    </p>
-    <p class="mt-1 text-sm text-gray-400">
-      {{ t('chat.notice') }}
-    </p>
-
-    <ol
-      v-if="messages.length"
-      ref="log"
-      role="log"
-      aria-live="polite"
-      :aria-label="t('chat.title')"
-      class="mt-4 max-h-96 space-y-3 overflow-y-auto pr-1"
-    >
-      <li
-        v-for="message in messages"
-        :key="message.id"
-        :aria-busy="message.status === 'streaming'"
-        :class="message.role === 'user' ? 'ml-4 border border-accent/30 bg-accent/10 md:ml-8' : 'mr-4 bg-surface-raised md:mr-8'"
-        class="rounded-lg px-3 py-3 md:px-4"
-      >
-        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          {{ message.role === 'user' ? t('chat.you') : t('chat.assistant') }}
-        </p>
-        <p
-          v-if="message.text"
-          class="whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]"
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2
+          :id="`${id}-title`"
+          class="mb-1 text-3xl font-bold text-gray-50"
         >
-          {{ message.text }}
-        </p>
-        <p
-          v-else-if="message.status === 'streaming'"
-          class="text-gray-400"
-        >
-          {{ t('chat.writing') }}
-        </p>
-        <p
-          v-if="statusNote(message)"
-          class="mt-1 text-sm"
-          :class="message.status === 'error' ? 'text-red-300' : 'text-gray-400'"
-        >
-          {{ statusNote(message) }}
-        </p>
-        <div
-          v-if="message.sources.length"
-          class="mt-2 text-sm"
-        >
-          <span class="text-gray-400">{{ t('chat.sources') }}:</span>
-          <ul class="inline">
-            <li
-              v-for="source in message.sources"
-              :key="source.kind + source.ref"
-              class="ml-2 inline"
-            >
-              <RouterLink
-                :to="sourceLink(source)"
-                class="link"
-              >
-                {{ source.label }}
-              </RouterLink>
-            </li>
-          </ul>
-        </div>
-      </li>
-    </ol>
-
-    <div
-      v-else
-      class="mt-4"
-    >
-      <h3 class="sr-only">
-        {{ t('chat.suggestions') }}
-      </h3>
-      <ul class="flex flex-wrap gap-2">
-        <li
-          v-for="suggestion in suggestions"
-          :key="suggestion"
-        >
-          <button
-            type="button"
-            class="rounded-full border border-gray-600 px-3 py-1 text-sm text-gray-200 hover:border-accent hover:text-white"
-            @click="send(suggestion)"
-          >
-            {{ suggestion }}
-          </button>
-        </li>
-      </ul>
-    </div>
-
-    <form
-      class="mt-4"
-      @submit.prevent="send()"
-    >
-      <label
-        :for="`${id}-input`"
-        class="sr-only"
-      >{{ t('chat.label') }}</label>
-      <textarea
-        :id="`${id}-input`"
-        ref="input"
-        v-model="draft"
-        rows="2"
-        :maxlength="MAX_QUESTION_LENGTH"
-        :placeholder="t('chat.placeholder')"
-        :aria-describedby="`${id}-hint ${id}-counter`"
-        class="admin-input resize-none"
-        @keydown="onKeydown"
-      />
-      <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p class="text-xs text-gray-400">
-          <span :id="`${id}-hint`">{{ t('chat.hint') }}</span>
           <span
-            :id="`${id}-counter`"
-            class="ml-2"
-          >{{ t('chat.counter', { count: draft.length, max: MAX_QUESTION_LENGTH }) }}</span>
+            aria-hidden="true"
+            class="mr-2 font-mono font-normal text-accent"
+          >&gt;</span>{{ t('chat.title') }}<span
+            aria-hidden="true"
+            class="terminal-cursor"
+          >▍</span>
+        </h2>
+        <p class="text-gray-300">
+          {{ t('chat.intro') }}
         </p>
-        <button
-          v-if="busy"
-          type="button"
-          class="btn-secondary"
-          @click="stop"
-        >
-          {{ t('chat.stop') }}
-        </button>
-        <button
-          v-else
-          type="submit"
-          class="btn-primary"
-          :disabled="!canSend"
-        >
-          {{ t('chat.send') }}
-        </button>
+        <p class="mt-1 text-sm text-gray-400">
+          {{ t('chat.notice') }}
+        </p>
       </div>
-    </form>
+      <ChatPersonaSwitch />
+    </div>
+    <ChatConversation
+      :api="api"
+      class="mt-4"
+    />
   </section>
 </template>

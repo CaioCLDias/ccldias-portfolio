@@ -108,3 +108,19 @@ def test_resume_aggregates_every_section(
     assert len(resume.experiences) == len(resume.projects) == 1
     assert len(resume.education) == len(resume.certifications) == 1
     assert resume.skills[0].category == "Languages"
+
+
+def test_profile_exposes_the_about_image(translations: FakeTranslationReader) -> None:
+    url = "https://cdn.example.test/images/about.webp"
+    readers = ContentReaders(
+        profiles=FakeContentReader([factories.profile(about_image_url=url)]),
+        experiences=FakeContentReader([]),
+        projects=FakeProjectReader([]),
+        education=FakeContentReader([]),
+        certifications=FakeContentReader([]),
+        skills=FakeContentReader([]),
+    )
+
+    profile = PublicContentService(readers, ContentLocalizer(translations)).profile(Locale.EN)
+
+    assert profile.about_image_url == url

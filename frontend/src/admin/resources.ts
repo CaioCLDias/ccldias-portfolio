@@ -37,6 +37,7 @@ export const RESOURCES: readonly ResourceDef[] = [
       { name: 'full_name', kind: 'text', required: true },
       { name: 'email', kind: 'email', required: true },
       { name: 'avatar_url', kind: 'image' },
+      { name: 'about_image_url', kind: 'image' },
       { name: 'github_url', kind: 'url' },
       { name: 'linkedin_url', kind: 'url' },
     ],

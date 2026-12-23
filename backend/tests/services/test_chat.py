@@ -5,6 +5,7 @@ import pytest
 from app.domain.chat import (
     ChatCompleted,
     ChatEvent,
+    ChatMode,
     ChatTurn,
     DeclineReason,
     FinishReason,
@@ -64,6 +65,15 @@ def test_prompt_holds_the_portfolio_in_the_site_language() -> None:
     assert "Brazilian Portuguese" in prompt.instructions
     assert "Olla Chat (slug: olla-chat" in prompt.context
     assert "Today's date: 2026-12-21" in prompt.context
+    assert "Your name is Aurora" in prompt.persona
+
+
+def test_interview_mode_answers_as_lua() -> None:
+    model = ScriptedChatModel([Say("Hi")])
+
+    list(chat_service(model).ask("Hi", [], Locale.EN, "ip", ChatMode.INTERVIEW))
+
+    assert "Your name is Lua" in model.prompts[0].persona
 
 
 def test_a_declined_question_gets_the_fixed_message_and_no_sources() -> None:

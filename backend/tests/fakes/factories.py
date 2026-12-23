@@ -11,6 +11,7 @@ def profile(**overrides: Any) -> Profile:
         "full_name": "Caio Dias",
         "email": "contact@example.com",
         "avatar_url": None,
+        "about_image_url": None,
         "github_url": "https://github.com/example",
         "linkedin_url": None,
     }

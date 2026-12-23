@@ -113,6 +113,7 @@ def _profile_out(p: Profile, t: LocalizedTexts) -> ProfileOut:
         about=t["about"],
         email=p.email,
         avatar_url=p.avatar_url,
+        about_image_url=p.about_image_url,
         github_url=p.github_url,
         linkedin_url=p.linkedin_url,
     )

@@ -8,6 +8,7 @@ export interface Profile {
   about: string
   email: string
   avatar_url: string | null
+  about_image_url: string | null
   github_url: string | null
   linkedin_url: string | null
 }
@@ -124,9 +125,13 @@ export interface ChatTurn {
   content: string
 }
 
+/** `normal` answers as Aurora, `interview` as Lua (direct answers for recruiters). */
+export type ChatMode = 'normal' | 'interview'
+
 export interface ChatRequest {
   question: string
   history: ChatTurn[]
+  mode: ChatMode
 }
 
 export interface ChatSource {

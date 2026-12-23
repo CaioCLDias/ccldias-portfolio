@@ -38,6 +38,7 @@ class AnthropicChatModel:
         system: list[TextBlockParam] = [
             {"type": "text", "text": prompt.instructions},
             {"type": "text", "text": prompt.context, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": prompt.persona},
         ]
         tools: list[ToolParam] = [
             {"name": s.name, "description": s.description, "input_schema": s.input_schema}

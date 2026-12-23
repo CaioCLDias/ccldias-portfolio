@@ -43,7 +43,7 @@ useDocumentMeta(() => ({ title: t('about.title'), description: resume.value?.pro
       </SectionTitle>
       <div class="flow-root">
         <img
-          :src="illustration"
+          :src="resume.profile.about_image_url ?? illustration"
           :alt="t('about.illustrationAlt', { name: resume.profile.full_name })"
           width="500"
           height="500"

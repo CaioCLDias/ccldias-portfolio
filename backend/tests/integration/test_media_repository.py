@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.content import ProjectKind
@@ -29,6 +30,12 @@ def test_usage_sees_the_profile_avatar_and_project_images(db: Session) -> None:
     db.add(Profile(full_name="Caio Dias", email="contact@example.com", avatar_url=URL))
     db.flush()
     assert usage.is_used(URL)
+
+    about = "https://cdn.example.test/images/about.webp"
+    profile = db.scalars(select(Profile)).one()
+    profile.about_image_url = about
+    db.flush()
+    assert usage.is_used(about)
 
     other = "https://cdn.example.test/images/other.webp"
     db.add(Project(slug="olla", name="Olla", kind=ProjectKind.PERSONAL, image_url=other))
