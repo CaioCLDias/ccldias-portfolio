@@ -73,6 +73,29 @@ describe('planWrites', () => {
     ])
   })
 
+  it('emptying a text removes it and sends the other language to translate it again', () => {
+    const initial = toEditorState(projects, item)
+    const current = toEditorState(projects, item)
+    current.texts.en.description = '  '
+
+    expect(planWrites(projects, initial, current).map((w) => [w.locale, w.texts])).toEqual([
+      ['en', { description: '  ' }],
+      ['pt', { description: 'Plataforma' }],
+    ])
+  })
+
+  it('keeps an edited source text when the other language is emptied', () => {
+    const initial = toEditorState(projects, item)
+    const current = toEditorState(projects, item)
+    current.texts.pt.description = 'Plataforma de chat'
+    current.texts.en.description = ''
+
+    expect(planWrites(projects, initial, current).map((w) => [w.locale, w.texts])).toEqual([
+      ['en', { description: '' }],
+      ['pt', { description: 'Plataforma de chat' }],
+    ])
+  })
+
   it('still saves fields when no text changed', () => {
     const initial = toEditorState(projects, item)
     const current = toEditorState(projects, item)

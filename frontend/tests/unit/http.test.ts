@@ -48,6 +48,9 @@ describe('createHttpClient', () => {
     const broken = createHttpClient('/api', vi.fn().mockResolvedValue(new Response('oops', { status: 502 })))
     await expect(broken.request('GET', '/x')).rejects.toMatchObject({ code: 'unexpected_response' })
 
+    const tooLarge = createHttpClient('/api', vi.fn().mockResolvedValue(new Response('', { status: 413 })))
+    await expect(tooLarge.request('POST', '/x')).rejects.toMatchObject({ code: 'payload_too_large' })
+
     const offline = createHttpClient('/api', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
     await expect(offline.request('GET', '/x')).rejects.toMatchObject({ code: 'network_error', status: 0 })
   })

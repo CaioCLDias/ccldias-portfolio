@@ -34,6 +34,9 @@ export function toApiError(status: number, body: unknown): ApiError {
     const { code, message, details } = body.error
     return new ApiError(status, code, message, details ?? {})
   }
+  if (status === 413) {
+    return new ApiError(status, 'payload_too_large', 'The request body is too large.')
+  }
   return new ApiError(status, 'unexpected_response', `Unexpected response (HTTP ${status}).`)
 }
 

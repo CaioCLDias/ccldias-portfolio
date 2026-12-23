@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -71,6 +71,9 @@ class TranslationStore(Protocol):
     ) -> None: ...
     def mark_reviewed(self, translation_id: int) -> None: ...
     def delete_for_entity(self, entity_type: EntityType, entity_id: int) -> None: ...
+    def delete_fields(
+        self, entity_type: EntityType, entity_id: int, locale: Locale, fields: Collection[str]
+    ) -> None: ...
 
 
 def _record(row: Translation) -> TranslationRecord:
@@ -144,5 +147,19 @@ class SqlAlchemyTranslationStore(SqlAlchemyTranslationRepository):
         self._session.execute(
             delete(Translation).where(
                 Translation.entity_type == entity_type, Translation.entity_id == entity_id
+            )
+        )
+
+    def delete_fields(
+        self, entity_type: EntityType, entity_id: int, locale: Locale, fields: Collection[str]
+    ) -> None:
+        if not fields:
+            return
+        self._session.execute(
+            delete(Translation).where(
+                Translation.entity_type == entity_type,
+                Translation.entity_id == entity_id,
+                Translation.locale == locale,
+                Translation.field.in_(fields),
             )
         )

@@ -173,6 +173,7 @@ const en = {
   },
   errors: {
     media_too_large: 'The image is larger than 5 MB.',
+    payload_too_large: 'The file is too large to send. Use a smaller image (up to 5 MB).',
     unsupported_image: 'Only JPEG, PNG or WebP images are accepted.',
     media_not_found: 'This image no longer exists.',
     media_in_use: 'This image is still used on the site. Replace it there before deleting it.',
