@@ -7,7 +7,8 @@ import {
   MAX_HISTORY_TURNS,
   MAX_QUESTION_LENGTH,
 } from '@/api/chat'
-import type { ChatMode, ChatSource, ChatTurn, Locale } from '@/api/types'
+import type { ChatDone, ChatMode, ChatSource, ChatTurn, Locale } from '@/api/types'
+import { prefersMotion, Typewriter, type TypewriterOptions } from '@/chat/typewriter'
 
 export type MessageStatus = 'streaming' | 'answered' | 'declined' | 'truncated' | 'stopped' | 'error'
 
@@ -28,11 +29,19 @@ export interface AskOptions {
   api?: ChatApi
 }
 
-/** One conversation with the assistant. Only answered exchanges are sent back as history. */
-export function useChat(defaultApi: ChatApi = chatApi) {
+/**
+ * One conversation with the assistant. Only answered exchanges are sent back as history.
+ * Answers are typed out as they stream, unless the visitor prefers reduced motion.
+ */
+export function useChat(
+  defaultApi: ChatApi = chatApi,
+  typing: () => TypewriterOptions = () => ({ instant: !prefersMotion() }),
+) {
   const messages = ref<ChatMessage[]>([])
   const busy = computed(() => messages.value.some((m) => m.status === 'streaming'))
   let controller: AbortController | undefined
+  let typewriter: Typewriter | undefined
+  let stopped = false
   let nextId = 0
 
   function history(): ChatTurn[] {
@@ -65,30 +74,41 @@ export function useChat(defaultApi: ChatApi = chatApi) {
     add('user', question, 'answered', mode)
     const answer = add('assistant', '', 'streaming', mode)
     controller = new AbortController()
+    typewriter = new Typewriter((text) => {
+      answer.text += text
+    }, typing())
+    stopped = false
+    let finished: ChatDone | undefined
     try {
       const request = { question, history: turns, mode }
       for await (const event of api.ask(request, locale, controller.signal)) {
-        if (event.type === 'delta') {
-          answer.text += event.text
-        } else {
-          answer.status = event.finish
-          answer.sources = event.sources
-        }
+        if (event.type === 'delta') typewriter.push(event.text)
+        else finished = event
       }
-      if (answer.status === 'streaming') answer.status = 'answered'
+      await typewriter.drain()
+      if (stopped) {
+        answer.status = 'stopped'
+      } else {
+        answer.status = finished?.finish ?? 'answered'
+        answer.sources = finished?.sources ?? []
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
         answer.status = 'stopped'
       } else {
+        typewriter.flush()
         answer.status = 'error'
         answer.error = error instanceof ApiError ? error : undefined
       }
     } finally {
       controller = undefined
+      typewriter = undefined
     }
   }
 
   function stop(): void {
+    stopped = true
+    typewriter?.cancel()
     controller?.abort()
   }
 
