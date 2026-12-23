@@ -34,6 +34,9 @@ the `ia-hml.ccldias.com` block in `/etc/caddy/Caddyfile` and its firewall rules,
    git tag v1.2.3 && git push origin v1.2.3
    ```
 
+   Or on GitHub: Releases → Draft a new release → Create new tag `v1.2.3` on `main` → Publish.
+   The release you wrote is kept; the workflow only creates one when the tag came from git.
+
 3. In GitHub → Actions → Release, approve the `production` deployment when it asks.
 4. The workflow commits the new tags to `deploy/k8s/overlays/prod/kustomization.yaml`. Argo CD
    notices within about 2 minutes (or press **Refresh** in its UI), runs the migration job, rolls
@@ -45,7 +48,8 @@ the `ia-hml.ccldias.com` block in `/etc/caddy/Caddyfile` and its firewall rules,
 ## Rollback
 
 - **Recommended:** GitHub → Actions → Rollback → Run workflow with the version (e.g. `v1.2.2`). It
-  is a normal deploy of an older release: approval, Argo CD sync, health check.
+  is a normal deploy of an older release: approval, Argo CD sync, health check. The summary of each
+  successful deploy links to this workflow and names the version it replaced.
 - **Emergency (UI):** Argo CD → `portfolio` → History and Rollback. This disables auto-sync for the
   app; afterwards run the Rollback workflow so git matches, then re-enable auto-sync.
 - Database migrations are not reversed automatically. If a release changed the schema in a way the
