@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from app.domain.content import EntityType, TranslationSource
@@ -130,6 +130,16 @@ class FakeTranslationStore:
     def delete_for_entity(self, entity_type: EntityType, entity_id: int) -> None:
         self.records = [
             r for r in self.records if (r.entity_type, r.entity_id) != (entity_type, entity_id)
+        ]
+
+    def delete_fields(
+        self, entity_type: EntityType, entity_id: int, locale: Locale, fields: Collection[str]
+    ) -> None:
+        self.records = [
+            r
+            for r in self.records
+            if (r.entity_type, r.entity_id, r.locale) != (entity_type, entity_id, locale)
+            or r.field not in fields
         ]
 
     def value(self, entity_id: int, locale: Locale, name: str) -> TranslationRecord | None:

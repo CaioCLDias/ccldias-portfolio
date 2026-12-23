@@ -83,10 +83,18 @@ function changedTexts(
   )
 }
 
+function clearedTexts(before: Record<string, string>, after: Record<string, string>): string[] {
+  return Object.keys(after).filter((name) => !(after[name] ?? "").trim() && (before[name] ?? '').trim())
+}
+
 /**
  * The API stores the texts of one request as human-written in `locale` and machine-translates
  * them into the other language. So only edited texts are sent, one request per edited language:
  * an untouched machine translation stays a machine translation, and a human one is never replaced.
+ *
+ * Emptying a text asks for it to be translated again: the API removes it, and the other
+ * language's text is sent too so it is translated into the emptied one. Writes that empty a
+ * text go first, so the removal never lands after the new translation.
  */
 export function planWrites(
   resource: ResourceDef,
@@ -94,13 +102,30 @@ export function planWrites(
   current: EditorState,
 ): ContentWrite[] {
   const fields = normalizeFields(resource, current.fields)
-  const writes = SUPPORTED_LOCALES.map((locale) => ({
-    fields,
-    locale,
-    texts: changedTexts(initial.texts[locale], current.texts[locale]),
-  })).filter((write) => Object.keys(write.texts).length > 0)
+  const texts = Object.fromEntries(
+    SUPPORTED_LOCALES.map((locale) => [
+      locale,
+      changedTexts(initial.texts[locale], current.texts[locale]),
+    ]),
+  ) as LocalizedTexts
+
+  for (const locale of SUPPORTED_LOCALES) {
+    const source = SUPPORTED_LOCALES.find((other) => other !== locale)!
+    for (const name of clearedTexts(initial.texts[locale], current.texts[locale])) {
+      const value = current.texts[source][name]?.trim()
+      if (value && !(name in texts[source])) texts[source][name] = value
+    }
+  }
+
+  const writes = SUPPORTED_LOCALES.map((locale) => ({ fields, locale, texts: texts[locale] }))
+    .filter((write) => Object.keys(write.texts).length > 0)
+    .sort((a, b) => Number(hasCleared(b.texts)) - Number(hasCleared(a.texts)))
 
   return writes.length > 0 ? writes : [{ fields, locale: 'pt', texts: {} }]
+}
+
+function hasCleared(texts: Record<string, string>): boolean {
+  return Object.values(texts).some((value) => !value.trim())
 }
 
 export function itemLabel(resource: ResourceDef, item: ContentItem, locale: Locale): string {

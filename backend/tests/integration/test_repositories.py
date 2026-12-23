@@ -76,6 +76,9 @@ def test_translation_upsert_find_review_and_delete(db: Session) -> None:
     assert reviewed is not None and reviewed.reviewed is True
     assert store.get(999_999) is None
 
+    store.delete_fields(EntityType.PROJECT, 7, Locale.EN, ["description"])
+    assert [r.locale for r in store.for_entity(EntityType.PROJECT, 7)] == [Locale.PT]
+
     store.delete_for_entity(EntityType.PROJECT, 7)
     assert store.for_entity(EntityType.PROJECT, 7) == []
 

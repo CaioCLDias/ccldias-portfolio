@@ -117,11 +117,17 @@ class AdminContentService[M: _Entity]:
         return {name: value.strip() for name, value in texts.items()}
 
     def _write_texts(self, entity_id: int, locale: Locale, texts: Mapping[str, str]) -> None:
-        self._d.translations.upsert(self._type, entity_id, locale, texts, TranslationSource.HUMAN)
+        """A text saved empty is removed, so the machine translation may fill it again."""
+        cleared = [name for name, value in texts.items() if not value]
+        self._d.translations.delete_fields(self._type, entity_id, locale, cleared)
+        self._d.translations.upsert(
+            self._type, entity_id, locale, _filled(texts), TranslationSource.HUMAN
+        )
 
     def _queue_translation(self, entity_id: int, locale: Locale, texts: Mapping[str, str]) -> None:
-        if texts:
-            self._d.queue.enqueue(TranslationJob(self._type, entity_id, locale, tuple(texts)))
+        filled = _filled(texts)
+        if filled:
+            self._d.queue.enqueue(TranslationJob(self._type, entity_id, locale, tuple(filled)))
 
     def _with_translations(self, entity: M) -> AdminContent[M]:
         return AdminContent(entity, self._d.translations.for_entity(self._type, entity.id))
@@ -135,3 +141,7 @@ class AdminContentService[M: _Entity]:
                 entity_id=entity_id,
             )
         )
+
+
+def _filled(texts: Mapping[str, str]) -> dict[str, str]:
+    return {name: value for name, value in texts.items() if value}

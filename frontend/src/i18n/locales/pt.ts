@@ -175,6 +175,7 @@ const pt: Messages = {
   },
   errors: {
     media_too_large: 'A imagem tem mais de 5 MB.',
+    payload_too_large: 'O arquivo é grande demais para o envio. Use uma imagem menor (até 5 MB).',
     unsupported_image: 'Só são aceitas imagens JPEG, PNG ou WebP.',
     media_not_found: 'Esta imagem não existe mais.',
     media_in_use: 'Esta imagem ainda é usada no site. Troque-a lá antes de apagá-la.',

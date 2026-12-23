@@ -140,3 +140,19 @@ def test_list_includes_translations(h: Harness) -> None:
     [item] = h.service.list()
 
     assert {t.field for t in item.translations} == {"description", "details"}
+
+
+def test_a_text_saved_empty_is_removed_and_not_translated(h: Harness) -> None:
+    entity_id = h.create(description="Plataforma")
+    h.translations.upsert(
+        EntityType.PROJECT, entity_id, Locale.EN, {"description": "Old"}, TranslationSource.HUMAN
+    )
+    jobs = len(h.queue.jobs)
+
+    h.service.update(
+        entity_id, ContentWrite(fields=FIELDS, locale=Locale.EN, texts={"description": " "}), ADMIN
+    )
+
+    assert h.translations.value(entity_id, Locale.EN, "description") is None
+    assert h.translations.value(entity_id, Locale.PT, "description") is not None
+    assert len(h.queue.jobs) == jobs
