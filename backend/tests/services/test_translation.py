@@ -87,3 +87,13 @@ def test_provider_failure_is_swallowed(store: FakeTranslationStore, translator: 
 
     assert store.value(1, Locale.EN, "description") is None
     assert tx.commits == 0
+
+
+def test_an_empty_human_text_is_translated(store: FakeTranslationStore) -> None:
+    store.upsert(PROJECT, 1, Locale.EN, {"description": ""}, TranslationSource.HUMAN)
+    translator = UppercaseTranslator()
+
+    TranslationService(store, translator, FakeTransaction()).run(job("description"))
+
+    record = store.value(1, Locale.EN, "description")
+    assert record is not None and record.value and record.source is TranslationSource.MACHINE

@@ -96,6 +96,17 @@ describe('planWrites', () => {
     ])
   })
 
+  it('sends the other language again while a translation is still empty', () => {
+    const empty: ContentItem = { ...item, translations: [translation({ id: 1 })] }
+    const initial = toEditorState(projects, empty)
+    const current = toEditorState(projects, empty)
+    current.fields.name = 'Olla 2'
+
+    expect(planWrites(projects, initial, current).map((w) => [w.locale, w.texts])).toEqual([
+      ['pt', { description: 'Plataforma' }],
+    ])
+  })
+
   it('still saves fields when no text changed', () => {
     const initial = toEditorState(projects, item)
     const current = toEditorState(projects, item)

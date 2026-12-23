@@ -62,7 +62,9 @@ class TranslationService:
     def _pending_texts(self, job: TranslationJob, target: Locale) -> dict[str, str]:
         rows = self._store.for_entity(job.entity_type, job.entity_id)
         written_by_human = {
-            r.field for r in rows if r.locale is target and r.source is TranslationSource.HUMAN
+            r.field
+            for r in rows
+            if r.locale is target and r.source is TranslationSource.HUMAN and r.value.strip()
         }
         return {
             r.field: r.value
