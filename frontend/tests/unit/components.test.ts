@@ -2,12 +2,13 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import TranslationStatus from '@/admin/components/TranslationStatus.vue'
+import AppHeader from '@/components/AppHeader.vue'
 import AsyncContent from '@/components/AsyncContent.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import ProseText from '@/components/ProseText.vue'
 
-import { mountWithPlugins, project } from './helpers'
+import { mountWithPlugins, project, resume } from './helpers'
 
 describe('LanguageSwitcher', () => {
   it('switches the language, marks it pressed and remembers it', async () => {
@@ -34,6 +35,27 @@ describe('ProjectCard', () => {
     expect(links.map((a) => a.attributes('aria-label'))).toEqual(['Website: Olla Chat', 'Details: Olla Chat'])
     expect(links[0]!.attributes('rel')).toContain('noopener')
     expect(links[1]!.attributes('href')).toBe('/projects/olla-chat')
+  })
+
+  it('lets the whole card open the details while the other links stay on top', async () => {
+    const { wrapper } = mountWithPlugins(ProjectCard, { props: { project: project() } })
+    await flushPromises()
+
+    const [site, details] = wrapper.findAll('a')
+    expect(details!.classes()).toContain('card-link')
+    expect(site!.classes()).toEqual(expect.arrayContaining(['relative', 'z-10']))
+  })
+})
+
+describe('AppHeader', () => {
+  it('links the profiles the portfolio has next to the language switch', async () => {
+    const profile = { ...resume().profile, linkedin_url: 'https://www.linkedin.com/in/example' }
+    const { wrapper } = mountWithPlugins(AppHeader, { props: { profile } })
+    await flushPromises()
+
+    const social = wrapper.findAll('a[target="_blank"]')
+    expect(social.map((a) => a.find('img').attributes('alt'))).toEqual(['LinkedIn', 'GitHub'])
+    expect(social.map((a) => a.attributes('href'))).toEqual([profile.linkedin_url, profile.github_url])
   })
 })
 

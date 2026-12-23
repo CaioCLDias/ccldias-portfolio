@@ -54,7 +54,7 @@ const en = {
     stop: 'Stop',
     you: 'You',
     assistant: 'Assistant',
-    writing: 'Writing…',
+    writing: 'Writing',
     sources: 'Sources',
     stopped: 'Stopped.',
     truncated: 'The answer was cut short.',

@@ -28,14 +28,14 @@ const profile = computed(() => store.resumes[locale.value]?.profile)
     >
       {{ t('nav.skip') }}
     </a>
-    <AppHeader />
+    <AppHeader :profile="profile" />
     <main
       id="main"
-      class="mx-auto mt-20 w-full max-w-5xl flex-grow p-4 print:mt-0 print:max-w-none print:p-0"
+      class="mx-auto mt-28 w-full max-w-5xl sm:mt-20 flex-grow p-4 print:mt-0 print:max-w-none print:p-0"
     >
       <RouterView />
     </main>
-    <AppFooter :profile="profile" />
+    <AppFooter />
     <ChatLauncher />
   </div>
 </template>
