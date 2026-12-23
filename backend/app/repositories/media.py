@@ -64,6 +64,7 @@ class SqlAlchemyMediaUsage:
         query = select(
             or_(
                 exists().where(Profile.avatar_url == url),
+                exists().where(Profile.about_image_url == url),
                 exists().where(Project.image_url == url),
             )
         )

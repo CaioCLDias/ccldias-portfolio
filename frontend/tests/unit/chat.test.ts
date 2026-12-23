@@ -8,8 +8,10 @@ import { createHttpClient, type HttpClient } from '@/api/http'
 import { readSse } from '@/api/sse'
 import type { ChatRequest, ChatStreamEvent } from '@/api/types'
 import ChatWidget from '@/components/ChatWidget.vue'
+import ChatLauncher from '@/components/chat/ChatLauncher.vue'
 import { useChat } from '@/composables/useChat'
 import { createAppI18n, followLocaleQuery } from '@/i18n'
+import { useChatStore } from '@/stores/chat'
 
 import { mountWithPlugins } from './helpers'
 
@@ -28,6 +30,8 @@ async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
   for await (const item of iterable) items.push(item)
   return items
 }
+
+const EN = { locale: 'en', mode: 'normal' } as const
 
 type DoneEvent = Extract<ChatStreamEvent, { type: 'done' }>
 
@@ -81,12 +85,12 @@ describe('createChatApi', () => {
       ),
     )
 
-    const events = await collect(createChatApi(http).ask({ question: 'Q?', history: [] }, 'en'))
+    const events = await collect(createChatApi(http).ask({ question: 'Q?', history: [], mode: 'normal' }, 'en'))
 
     expect(events).toEqual([{ type: 'delta', text: 'Olla ' }, done()])
     expect(http.stream).toHaveBeenCalledWith('/chat', {
       query: { lang: 'en' },
-      body: { question: 'Q?', history: [] },
+      body: { question: 'Q?', history: [], mode: 'normal' },
       signal: undefined,
     })
   })
@@ -96,7 +100,7 @@ describe('createChatApi', () => {
       streamOf('event: error\ndata: {"code":"chat_failed","message":"Down","details":{}}\n\n'),
     )
 
-    const error = await collect(createChatApi(http).ask({ question: 'Q?', history: [] }, 'pt')).catch(
+    const error = await collect(createChatApi(http).ask({ question: 'Q?', history: [], mode: 'normal' }, 'pt')).catch(
       (e: unknown) => e,
     )
 
@@ -126,9 +130,9 @@ describe('useChat', () => {
       { type: 'delta', text: 'uses LLMs.' },
       done({ sources: [source] }),
     ])
-    const chat = useChat(() => 'en', api)
+    const chat = useChat(api)
 
-    await chat.ask('  What is Olla Chat?  ')
+    await chat.ask('  What is Olla Chat?  ', EN)
 
     const [question, answer] = chat.messages.value
     expect(question).toMatchObject({ role: 'user', text: 'What is Olla Chat?' })
@@ -138,17 +142,17 @@ describe('useChat', () => {
 
   it('sends only answered exchanges as history', async () => {
     const answered = fakeApi([{ type: 'delta', text: 'A1' }, done()])
-    const chat = useChat(() => 'en', answered.api)
-    await chat.ask('Q1')
+    const chat = useChat(answered.api)
+    await chat.ask('Q1', EN)
     chat.messages.value.push(
-      { id: 90, role: 'user', text: 'Bad', status: 'answered', sources: [] },
-      { id: 91, role: 'assistant', text: 'No.', status: 'declined', sources: [] },
+      { id: 90, role: 'user', text: 'Bad', status: 'answered', sources: [], mode: 'normal' },
+      { id: 91, role: 'assistant', text: 'No.', status: 'declined', sources: [], mode: 'normal' },
     )
 
     const next = fakeApi([done()])
-    const followUp = useChat(() => 'en', next.api)
+    const followUp = useChat(next.api)
     followUp.messages.value = chat.messages.value
-    await followUp.ask('Q2')
+    await followUp.ask('Q2', EN)
 
     expect(next.requests[0]!.history).toEqual([
       { role: 'user', content: 'Q1' },
@@ -158,25 +162,25 @@ describe('useChat', () => {
 
   it('ignores empty and overlong questions', async () => {
     const { api, requests } = fakeApi([done()])
-    const chat = useChat(() => 'en', api)
+    const chat = useChat(api)
 
-    await chat.ask('   ')
-    await chat.ask('x'.repeat(501))
+    await chat.ask('   ', EN)
+    await chat.ask('x'.repeat(501), EN)
 
     expect(requests).toEqual([])
   })
 
   it('marks a stopped answer and a failed one', async () => {
     const slow = fakeApi([{ type: 'delta', text: 'Par' }, { type: 'delta', text: 'tial' }, done()])
-    const chat = useChat(() => 'en', slow.api)
-    const pending = chat.ask('Q')
+    const chat = useChat(slow.api)
+    const pending = chat.ask('Q', EN)
     chat.stop()
     await pending
     expect(chat.messages.value[1]!.status).toBe('stopped')
 
     const failing = fakeApi([], new ApiError(503, 'chat_unavailable', 'Off'))
-    const other = useChat(() => 'en', failing.api)
-    await other.ask('Q')
+    const other = useChat(failing.api)
+    await other.ask('Q', EN)
     expect(other.messages.value[1]).toMatchObject({ status: 'error' })
     expect(other.messages.value[1]!.error?.code).toBe('chat_unavailable')
   })
@@ -220,8 +224,61 @@ describe('ChatWidget', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.find('[role="log"] img').exists()).toBe(false)
+    expect(wrapper.find('[role="log"] img[src="x"]').exists()).toBe(false)
     expect(wrapper.get('[role="log"]').text()).toContain('<img src=x onerror=alert(1)>')
+  })
+})
+
+describe('chat personas', () => {
+  it('asks in the chosen mode and labels the answer with that cat', async () => {
+    const { api, requests } = fakeApi([{ type: 'delta', text: 'Summary.' }, done()])
+    const { wrapper } = mountWithPlugins(ChatWidget, { props: { api } })
+
+    expect(wrapper.text()).toContain("I'm Aurora")
+    await wrapper.findAll('button').find((b) => b.text() === 'Lua')!.trigger('click')
+    expect(wrapper.text()).toContain("I'm Lua")
+    await wrapper.get('textarea').setValue('Fit for backend?')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(requests[0]!.mode).toBe('interview')
+    expect(wrapper.get('[role="log"]').text()).toContain('Lua')
+    expect(localStorage.getItem('chat-mode')).toBe('interview')
+  })
+
+  it('starts a new conversation', async () => {
+    const { api } = fakeApi([{ type: 'delta', text: 'Hi.' }, done()])
+    const { wrapper } = mountWithPlugins(ChatWidget, { props: { api } })
+    await wrapper.get('textarea').setValue('Hi')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    await wrapper.findAll('button').find((b) => b.text() === 'New conversation')!.trigger('click')
+
+    expect(wrapper.find('[role="log"]').exists()).toBe(false)
+  })
+})
+
+describe('ChatLauncher', () => {
+  it('opens the panel as a dialog and closes it with Escape', async () => {
+    const { wrapper } = mountWithPlugins(ChatLauncher, { attachTo: document.body })
+
+    await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.attributes('aria-modal')).toBe('true')
+
+    await dialog.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('hides while the inline chat is on screen', async () => {
+    const { wrapper } = mountWithPlugins(ChatLauncher)
+    useChatStore().inlineVisible = true
+    await flushPromises()
+
+    expect(wrapper.get('button[aria-haspopup="dialog"]').isVisible()).toBe(false)
   })
 })
 

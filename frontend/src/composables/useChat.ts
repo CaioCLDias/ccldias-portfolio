@@ -7,7 +7,7 @@ import {
   MAX_HISTORY_TURNS,
   MAX_QUESTION_LENGTH,
 } from '@/api/chat'
-import type { ChatSource, ChatTurn, Locale } from '@/api/types'
+import type { ChatMode, ChatSource, ChatTurn, Locale } from '@/api/types'
 
 export type MessageStatus = 'streaming' | 'answered' | 'declined' | 'truncated' | 'stopped' | 'error'
 
@@ -17,11 +17,19 @@ export interface ChatMessage {
   text: string
   status: MessageStatus
   sources: ChatSource[]
+  /** The persona that answered (assistant messages). */
+  mode: ChatMode
   error?: ApiError
 }
 
+export interface AskOptions {
+  locale: Locale
+  mode: ChatMode
+  api?: ChatApi
+}
+
 /** One conversation with the assistant. Only answered exchanges are sent back as history. */
-export function useChat(locale: () => Locale, api: ChatApi = chatApi) {
+export function useChat(defaultApi: ChatApi = chatApi) {
   const messages = ref<ChatMessage[]>([])
   const busy = computed(() => messages.value.some((m) => m.status === 'streaming'))
   let controller: AbortController | undefined
@@ -40,20 +48,26 @@ export function useChat(locale: () => Locale, api: ChatApi = chatApi) {
     return turns.slice(-MAX_HISTORY_TURNS)
   }
 
-  function add(role: ChatMessage['role'], text: string, status: MessageStatus): ChatMessage {
-    messages.value.push({ id: (nextId += 1), role, text, status, sources: [] })
+  function add(
+    role: ChatMessage['role'],
+    text: string,
+    status: MessageStatus,
+    mode: ChatMode,
+  ): ChatMessage {
+    messages.value.push({ id: (nextId += 1), role, text, status, sources: [], mode })
     return messages.value[messages.value.length - 1] as ChatMessage
   }
 
-  async function ask(rawQuestion: string): Promise<void> {
+  async function ask(rawQuestion: string, { locale, mode, api = defaultApi }: AskOptions): Promise<void> {
     const question = rawQuestion.trim()
     if (!question || question.length > MAX_QUESTION_LENGTH || busy.value) return
     const turns = history()
-    add('user', question, 'answered')
-    const answer = add('assistant', '', 'streaming')
+    add('user', question, 'answered', mode)
+    const answer = add('assistant', '', 'streaming', mode)
     controller = new AbortController()
     try {
-      for await (const event of api.ask({ question, history: turns }, locale(), controller.signal)) {
+      const request = { question, history: turns, mode }
+      for await (const event of api.ask(request, locale, controller.signal)) {
         if (event.type === 'delta') {
           answer.text += event.text
         } else {
@@ -78,7 +92,12 @@ export function useChat(locale: () => Locale, api: ChatApi = chatApi) {
     controller?.abort()
   }
 
+  function clear(): void {
+    stop()
+    messages.value = []
+  }
+
   if (getCurrentScope()) onScopeDispose(stop)
 
-  return { messages, busy, ask, stop }
+  return { messages, busy, ask, stop, clear }
 }

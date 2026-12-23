@@ -12,7 +12,7 @@ from app.services.chat import ChatFailedError, ChatPrompt
 from app.services.chat_tools import PortfolioToolbox
 from tests.fakes.chat import resume
 
-PROMPT = ChatPrompt(instructions="Rules", context="Portfolio")
+PROMPT = ChatPrompt(instructions="Rules", context="Portfolio", persona="Aurora")
 
 
 def usage(input_tokens: int = 10, output_tokens: int = 5) -> SimpleNamespace:
@@ -92,6 +92,7 @@ def test_streams_text_and_caches_the_fixed_prompt() -> None:
         "text": "Portfolio",
         "cache_control": {"type": "ephemeral"},
     }
+    assert call["system"][2] == {"type": "text", "text": "Aurora"}
     assert call["thinking"] == {"type": "disabled"}
     assert [t["name"] for t in call["tools"]] == [
         "get_project",

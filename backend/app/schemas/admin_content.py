@@ -42,6 +42,7 @@ class ProfileFields(EntityFields):
     full_name: Name
     email: EmailStr
     avatar_url: WebUrl | None = None
+    about_image_url: WebUrl | None = None
     github_url: WebUrl | None = None
     linkedin_url: WebUrl | None = None
 

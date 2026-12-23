@@ -73,6 +73,7 @@ def profile_item(about: Mapping[str, str], seed: ProfileSeed) -> SeedItem:
             "full_name": seed.full_name,
             "email": seed.email,
             "avatar_url": None,
+            "about_image_url": None,
             "github_url": seed.github_url,
             "linkedin_url": seed.linkedin_url,
         },

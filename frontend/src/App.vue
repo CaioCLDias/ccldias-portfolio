@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 
 import AppFooter from '@/components/AppFooter.vue'
 import AppHeader from '@/components/AppHeader.vue'
+import ChatLauncher from '@/components/chat/ChatLauncher.vue'
 import { useLocale } from '@/composables/useLocale'
 import { usePortfolioStore } from '@/stores/portfolio'
 
@@ -19,7 +20,7 @@ const profile = computed(() => store.resumes[locale.value]?.profile)
   <RouterView v-if="route.meta.admin" />
   <div
     v-else
-    class="flex min-h-screen flex-col"
+    class="starfield flex min-h-screen flex-col pb-20 print:bg-none print:pb-0"
   >
     <a
       href="#main"
@@ -35,5 +36,6 @@ const profile = computed(() => store.resumes[locale.value]?.profile)
       <RouterView />
     </main>
     <AppFooter :profile="profile" />
+    <ChatLauncher />
   </div>
 </template>

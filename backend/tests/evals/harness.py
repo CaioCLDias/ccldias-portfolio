@@ -13,7 +13,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from app.domain.chat import ChatCompleted, ChatTurn, FinishReason, TextDelta, TokenUsage
+from app.domain.chat import (
+    ChatCompleted,
+    ChatMode,
+    ChatTurn,
+    FinishReason,
+    TextDelta,
+    TokenUsage,
+)
 from app.domain.locale import Locale
 from app.schemas.content import ResumeOut
 from app.services.chat import ChatModel, ChatService
@@ -50,6 +57,7 @@ class Case:
     exclude: list[str] = field(default_factory=list)
     cite: list[list[str]] = field(default_factory=list)
     history: list[ChatTurn] = field(default_factory=list)
+    mode: ChatMode = ChatMode.NORMAL
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +114,7 @@ def load_cases(path: Path = CASES_PATH) -> list[Case]:
             exclude=c.get("exclude", []),
             cite=c.get("cite", []),
             history=[ChatTurn(t["role"], t["content"]) for t in c.get("history", [])],
+            mode=ChatMode(c.get("mode", "normal")),
         )
         for c in raw
     ]
@@ -127,7 +136,7 @@ def run_case(service: ChatService, log: MemoryQuestionLog, case: Case) -> CaseRu
     finish: FinishReason | None = None
     error: str | None = None
     try:
-        for event in service.ask(case.question, case.history, case.lang, "eval"):
+        for event in service.ask(case.question, case.history, case.lang, "eval", case.mode):
             if isinstance(event, TextDelta):
                 first_token = first_token or time.perf_counter()
                 parts.append(event.text)

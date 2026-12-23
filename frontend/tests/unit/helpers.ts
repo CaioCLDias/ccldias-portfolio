@@ -49,6 +49,7 @@ export const resume = (overrides: Partial<Resume> = {}): Resume => ({
     about: 'About me',
     email: 'contact@example.com',
     avatar_url: null,
+    about_image_url: null,
     github_url: 'https://github.com/example',
     linkedin_url: null,
   },

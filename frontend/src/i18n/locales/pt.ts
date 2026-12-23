@@ -17,6 +17,7 @@ const pt: Messages = {
     seeMore: 'Histórico completo de experiência',
     avatarAlt: 'Foto de {name}',
   },
+  contact: { title: 'Vamos conversar?', email: 'E-mail', resume: 'Currículo' },
   about: { title: 'Sobre mim', experience: 'Experiência', education: 'Educação', illustrationAlt: 'Ilustração de {name}' },
   projects: {
     title: 'Projetos',
@@ -41,7 +42,7 @@ const pt: Messages = {
   },
   chat: {
     title: 'Pergunte sobre o Caio',
-    intro: 'Dúvidas sobre a experiência, os projetos ou a stack do Caio? Pergunte ao assistente.',
+    intro: 'A Aurora e a Lua, as gatas do Caio, respondem sobre a experiência, os projetos e a stack dele.',
     notice: 'As respostas são geradas por IA a partir deste portfólio e podem conter erros.',
     suggestions: 'Sugestões de perguntas',
     q1: 'No que o Caio trabalha hoje?',
@@ -49,7 +50,7 @@ const pt: Messages = {
     q3: 'Quais tecnologias ele mais domina?',
     q4: 'Posso ver o currículo dele?',
     label: 'Sua pergunta',
-    placeholder: 'Pergunte sobre experiência, projetos ou habilidades…',
+    placeholder: 'Pergunte à {name} sobre experiência, projetos ou habilidades…',
     hint: 'Enter envia, Shift+Enter quebra a linha.',
     send: 'Enviar',
     stop: 'Parar',
@@ -61,6 +62,20 @@ const pt: Messages = {
     truncated: 'A resposta foi cortada.',
     counter: '{count} de {max} caracteres',
     rateLimited: 'Você fez muitas perguntas em pouco tempo. Tente novamente mais tarde.',
+    persona: 'Quem responde',
+    newConversation: 'Nova conversa',
+    open: 'Conversar com a {name}',
+    close: 'Fechar o chat',
+    personas: {
+      normal: {
+        tagline: 'Modo conversa: respostas com contexto.',
+        greeting: 'Oi! Sou a Aurora, gata do Caio e copiloto deste site. Pergunte sobre a experiência, os projetos ou a stack dele.',
+      },
+      interview: {
+        tagline: 'Modo entrevista: direto ao ponto, com evidências.',
+        greeting: 'Sou a Lua, a outra gata do Caio. No modo entrevista respondo direto, com evidências e fontes. Qual vaga você quer preencher?',
+      },
+    },
   },
   notFound: { title: 'Página não encontrada', back: 'Ir para o início' },
   meta: {
@@ -130,6 +145,7 @@ const pt: Messages = {
       full_name: 'Nome completo',
       email: 'E-mail público',
       avatar_url: 'Avatar',
+      about_image_url: 'Imagem da página Sobre',
       github_url: 'URL do GitHub',
       linkedin_url: 'URL do LinkedIn',
       company: 'Empresa',

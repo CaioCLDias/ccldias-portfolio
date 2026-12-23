@@ -19,6 +19,7 @@ class ProfileOut(PublicModel):
     about: str
     email: str
     avatar_url: str | None
+    about_image_url: str | None = None
     github_url: str | None
     linkedin_url: str | None
 

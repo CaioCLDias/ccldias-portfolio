@@ -7,6 +7,7 @@ from app.domain.chat import (
     MAX_HISTORY_TURNS,
     MAX_QUESTION_LENGTH,
     ChatCompleted,
+    ChatMode,
     DeclineReason,
     FinishReason,
     SourceKind,
@@ -25,6 +26,7 @@ class ChatTurnIn(_Input):
 class ChatIn(_Input):
     question: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
     history: list[ChatTurnIn] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
+    mode: ChatMode = ChatMode.NORMAL
 
     @field_validator("history")
     @classmethod

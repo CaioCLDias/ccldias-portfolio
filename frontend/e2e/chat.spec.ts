@@ -49,7 +49,7 @@ test('the chat streams an answer and links its sources', async ({ page }) => {
   await expect(chat.getByRole('log')).toContainText(
     'Olla Chat is a chat platform built with Laravel [Project: Olla Chat].',
   )
-  expect(sent).toEqual({ question: 'What is Olla Chat?', history: [] })
+  expect(sent).toEqual({ question: 'What is Olla Chat?', history: [], mode: 'normal' })
   await chat.getByRole('link', { name: 'Olla Chat' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Olla Chat' })).toBeVisible()
 })
