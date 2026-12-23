@@ -45,6 +45,16 @@ describe('ProjectCard', () => {
     expect(details!.classes()).toContain('card-link')
     expect(site!.classes()).toEqual(expect.arrayContaining(['relative', 'z-10']))
   })
+
+  it('shows the first five technologies and counts the rest', async () => {
+    const technologies = ['Vue', 'TypeScript', 'FastAPI', 'Python', 'PostgreSQL', 'Redis', 'k3s']
+    const { wrapper } = mountWithPlugins(ProjectCard, { props: { project: { ...project(), technologies } } })
+    await flushPromises()
+
+    const tags = wrapper.findAll('li').map((li) => li.text())
+    expect(tags).toEqual(['Vue', 'TypeScript', 'FastAPI', 'Python', 'PostgreSQL', '+2'])
+    expect(wrapper.findAll('li').at(-1)!.attributes('title')).toBe('Redis, k3s')
+  })
 })
 
 describe('AppHeader', () => {

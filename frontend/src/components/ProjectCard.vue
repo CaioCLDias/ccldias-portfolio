@@ -3,6 +3,8 @@ import { useI18n } from 'vue-i18n'
 
 import type { Project } from '@/api/types'
 
+import TechTags from './TechTags.vue'
+
 const props = defineProps<{ project: Project }>()
 const { t } = useI18n()
 
@@ -28,6 +30,11 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
       <p class="mb-4 text-sm text-gray-300">
         {{ project.description }}
       </p>
+      <TechTags
+        :technologies="project.technologies"
+        :limit="5"
+        class="mb-2"
+      />
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-4">
       <a
