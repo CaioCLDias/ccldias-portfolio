@@ -83,8 +83,8 @@ function changedTexts(
   )
 }
 
-function clearedTexts(before: Record<string, string>, after: Record<string, string>): string[] {
-  return Object.keys(after).filter((name) => !(after[name] ?? "").trim() && (before[name] ?? '').trim())
+function emptyTexts(texts: Record<string, string>): string[] {
+  return Object.keys(texts).filter((name) => !(texts[name] ?? '').trim())
 }
 
 /**
@@ -92,8 +92,8 @@ function clearedTexts(before: Record<string, string>, after: Record<string, stri
  * them into the other language. So only edited texts are sent, one request per edited language:
  * an untouched machine translation stays a machine translation, and a human one is never replaced.
  *
- * Emptying a text asks for it to be translated again: the API removes it, and the other
- * language's text is sent too so it is translated into the emptied one. Writes that empty a
+ * An empty text asks for a translation: the API removes it, and the other language's text is
+ * sent too so it is translated into the empty one. This also fills texts left empty earlier. Writes that empty a
  * text go first, so the removal never lands after the new translation.
  */
 export function planWrites(
@@ -111,7 +111,7 @@ export function planWrites(
 
   for (const locale of SUPPORTED_LOCALES) {
     const source = SUPPORTED_LOCALES.find((other) => other !== locale)!
-    for (const name of clearedTexts(initial.texts[locale], current.texts[locale])) {
+    for (const name of emptyTexts(current.texts[locale])) {
       const value = current.texts[source][name]?.trim()
       if (value && !(name in texts[source])) texts[source][name] = value
     }
