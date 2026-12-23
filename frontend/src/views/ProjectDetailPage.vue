@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import AsyncContent from '@/components/AsyncContent.vue'
 import ProseText from '@/components/ProseText.vue'
+import TechTags from '@/components/TechTags.vue'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
 import { useResume } from '@/composables/useResume'
 
@@ -57,15 +58,7 @@ useDocumentMeta(() => ({ title: project.value?.name, description: project.value?
         <h2 class="mb-2 mt-8 text-2xl font-bold text-accent">
           {{ t('projects.technologies') }}
         </h2>
-        <ul class="flex flex-wrap gap-2">
-          <li
-            v-for="tech in project.technologies"
-            :key="tech"
-            class="code-tag"
-          >
-            {{ tech }}
-          </li>
-        </ul>
+        <TechTags :technologies="project.technologies" />
       </template>
 
       <div class="mt-8 flex flex-wrap gap-4">
