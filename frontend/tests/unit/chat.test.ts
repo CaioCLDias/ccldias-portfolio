@@ -170,6 +170,48 @@ describe('useChat', () => {
     expect(requests).toEqual([])
   })
 
+  it('types the answer out and shows its sources once it is all shown', async () => {
+    const source = { kind: 'project', label: 'Olla Chat', ref: 'olla-chat' } as const
+    const { api } = fakeApi([{ type: 'delta', text: 'Olla Chat uses LLMs.' }, done({ sources: [source] })])
+    let time = 0
+    let frame: (() => void) | undefined
+    const chat = useChat(api, () => ({
+      charsPerSecond: 100,
+      catchUpSeconds: 10,
+      now: () => time,
+      schedule: (callback) => {
+        frame = callback
+        return () => (frame = undefined)
+      },
+    }))
+    const nextFrame = () => {
+      time += 50
+      frame?.()
+    }
+
+    const pending = chat.ask('What is Olla Chat?', EN)
+    await flushPromises()
+    nextFrame()
+    expect(chat.messages.value[1]).toMatchObject({ text: 'Olla ', status: 'streaming', sources: [] })
+
+    for (let i = 0; i < 4; i += 1) nextFrame()
+    await pending
+    expect(chat.messages.value[1]).toMatchObject({ text: 'Olla Chat uses LLMs.', status: 'answered', sources: [source] })
+  })
+
+  it('stops typing when the visitor stops the answer', async () => {
+    const { api } = fakeApi([{ type: 'delta', text: 'A long answer' }, done()])
+    const chat = useChat(api, () => ({ schedule: () => () => undefined }))
+
+    const pending = chat.ask('Q', EN)
+    await flushPromises()
+    chat.stop()
+    await pending
+
+    expect(chat.messages.value[1]).toMatchObject({ text: '', status: 'stopped' })
+    expect(chat.busy.value).toBe(false)
+  })
+
   it('marks a stopped answer and a failed one', async () => {
     const slow = fakeApi([{ type: 'delta', text: 'Par' }, { type: 'delta', text: 'tial' }, done()])
     const chat = useChat(slow.api)
