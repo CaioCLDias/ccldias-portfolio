@@ -109,10 +109,19 @@ jobs:
 
       - name: Summary
         if: always()
+        env:
+          PREVIOUS: ${{ steps.bump.outputs.previous }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          ROLLBACK_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/rollback.yml
         run: |
           {
             echo "### Deploy $TAG"
-            echo "- Previous: ${{ steps.bump.outputs.previous }}"
-            echo "- Smoke test: ${{ steps.smoke.outcome }}"
+            echo "- Previous: $PREVIOUS"
+            echo "- Smoke test: $SMOKE"
             echo "- Site: $SITE_URL"
+            if [ "$SMOKE" = "success" ] && [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "v0.0.0" ] \
+              && [ "$PREVIOUS" != "$TAG" ]; then
+              echo ""
+              echo "To go back: open [Rollback]($ROLLBACK_URL) → **Run workflow** with \`$PREVIOUS\`."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
