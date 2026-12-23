@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-import LanguageSwitcher from './LanguageSwitcher.vue'
+import type { Profile } from '@/api/types'
 
+import LanguageSwitcher from './LanguageSwitcher.vue'
+import SocialLinks from './SocialLinks.vue'
+
+defineProps<{ profile?: Profile }>()
 const { t } = useI18n()
 
 const links = [
@@ -31,7 +35,14 @@ const links = [
           {{ t(link.label) }}
         </RouterLink>
       </nav>
-      <LanguageSwitcher />
+      <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+        <SocialLinks
+          :profile="profile"
+          :size="20"
+          class="gap-1"
+        />
+        <LanguageSwitcher />
+      </div>
     </div>
   </header>
 </template>

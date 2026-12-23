@@ -56,7 +56,7 @@ const pt: Messages = {
     stop: 'Parar',
     you: 'Você',
     assistant: 'Assistente',
-    writing: 'Escrevendo…',
+    writing: 'Escrevendo',
     sources: 'Fontes',
     stopped: 'Interrompido.',
     truncated: 'A resposta foi cortada.',

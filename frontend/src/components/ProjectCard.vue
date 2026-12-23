@@ -11,7 +11,8 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
 </script>
 
 <template>
-  <article class="flex h-full flex-col justify-between rounded-lg border border-surface-line bg-surface-raised p-4 transition-colors hover:border-accent/50">
+  <!-- The details link covers the whole card (see .card-link); the other links sit above it. -->
+  <article class="relative flex h-full flex-col justify-between rounded-lg border border-surface-line bg-surface-raised p-4 transition-colors focus-within:border-accent/50 hover:border-accent/50">
     <div>
       <img
         v-if="project.image_url"
@@ -34,7 +35,7 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
         :href="project.url"
         target="_blank"
         rel="noopener noreferrer"
-        class="link"
+        class="link relative z-10"
         :aria-label="label('projects.site')"
       >
         {{ t('projects.site') }}
@@ -44,14 +45,14 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
         :href="project.repository_url"
         target="_blank"
         rel="noopener noreferrer"
-        class="link"
+        class="link relative z-10"
         :aria-label="label('projects.repository')"
       >
         {{ t('projects.repository') }}
       </a>
       <RouterLink
         :to="{ name: 'project', params: { slug: project.slug } }"
-        class="link"
+        class="link card-link"
         :aria-label="label('projects.details')"
       >
         {{ t('projects.details') }}
@@ -59,3 +60,10 @@ const label = (key: string) => `${t(key)}: ${props.project.name}`
     </div>
   </article>
 </template>
+
+<style scoped>
+.card-link::after {
+  content: '';
+  @apply absolute inset-0 rounded-lg;
+}
+</style>
