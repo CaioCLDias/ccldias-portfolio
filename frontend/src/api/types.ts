@@ -149,3 +149,23 @@ export interface ChatDone {
 }
 
 export type ChatStreamEvent = { type: 'delta'; text: string } | ({ type: 'done' } & ChatDone)
+
+export type QuestionOutcome = 'answered' | 'declined' | 'truncated' | 'error' | 'aborted'
+
+export interface AskedQuestion {
+  id: number
+  created_at: string
+  locale: Locale
+  mode: ChatMode
+  question: string
+  answer: string | null
+  outcome: QuestionOutcome
+  decline_reason: string | null
+  tools: string[]
+  latency_ms: number
+}
+
+export interface QuestionPage {
+  items: AskedQuestion[]
+  total: number
+}

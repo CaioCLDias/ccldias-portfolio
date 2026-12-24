@@ -1,5 +1,6 @@
 import { createAdminApi } from './admin'
 import { createChatApi } from './chat'
+import { createChatQuestionsApi } from './chatQuestions'
 import { createHttpClient } from './http'
 import { createMediaApi } from './media'
 import { createPublicApi } from './public'
@@ -10,5 +11,6 @@ export const publicApi = createPublicApi(http)
 export const adminApi = createAdminApi(http)
 export const chatApi = createChatApi(http)
 export const mediaApi = createMediaApi(http)
+export const chatQuestionsApi = createChatQuestionsApi(http)
 export { ApiError } from './errors'
 export type * from './types'

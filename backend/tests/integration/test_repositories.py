@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.chat import DeclineReason, TokenUsage
+from app.domain.chat import ChatMode, DeclineReason, TokenUsage
 from app.domain.content import EntityType, ProjectKind, TranslationSource
 from app.domain.locale import Locale
 from app.models import AdminSession, AdminUser, AuditLog, ChatQuestion, Experience
@@ -12,7 +12,7 @@ from app.repositories.admin import (
     SqlAlchemyAdminUserRepository,
     SqlAlchemyAuditTrail,
 )
-from app.repositories.chat import SqlAlchemyQuestionLog
+from app.repositories.chat import SqlAlchemyQuestionHistory, SqlAlchemyQuestionLog
 from app.repositories.content import (
     DuplicateContentError,
     SqlAlchemyContentRepository,
@@ -20,6 +20,7 @@ from app.repositories.content import (
 )
 from app.repositories.translations import SqlAlchemyTranslationStore
 from app.services.chat import QuestionRecord
+from app.services.chat_questions import QuestionFilter
 from tests.fakes import factories
 
 
@@ -114,6 +115,8 @@ def test_question_log_stores_the_question_without_the_ip(db: Session) -> None:
         QuestionRecord(
             question="What is Olla Chat?",
             locale=Locale.EN,
+            mode=ChatMode.INTERVIEW,
+            answer=None,
             ip_hash="a" * 64,
             outcome="declined",
             decline=DeclineReason.OFF_TOPIC,
@@ -130,6 +133,7 @@ def test_question_log_stores_the_question_without_the_ip(db: Session) -> None:
         "declined",
     )
     assert stored.decline_reason == "off_topic"
+    assert stored.mode is ChatMode.INTERVIEW
     assert stored.tools == ["decline_question"]
     assert stored.usage["cache_read_tokens"] == 900
     assert stored.created_at is not None
@@ -149,7 +153,53 @@ def test_question_log_purges_old_questions(db: Session) -> None:
     )
     db.add(old)
     db.flush()
-    log.record(QuestionRecord("New?", Locale.EN, "c" * 64, "answered", None, [], TokenUsage(), 5))
+    log.record(
+        QuestionRecord(
+            "New?",
+            Locale.EN,
+            ChatMode.NORMAL,
+            "Hi.",
+            "c" * 64,
+            "answered",
+            None,
+            [],
+            TokenUsage(),
+            5,
+        )
+    )
 
     assert log.purge_before(datetime(2025, 1, 1, tzinfo=UTC)) == 1
     assert [q.question for q in db.query(ChatQuestion)] == ["New?"]
+
+
+def _question(text: str, outcome: str, mode: ChatMode, at: datetime) -> ChatQuestion:
+    return ChatQuestion(
+        locale=Locale.EN,
+        mode=mode,
+        question=text,
+        answer=None,
+        ip_hash="d" * 64,
+        outcome=outcome,
+        latency_ms=1,
+        tools=[],
+        usage={},
+        created_at=at,
+    )
+
+
+def test_question_history_pages_newest_first_and_filters(db: Session) -> None:
+    db.add_all(
+        [
+            _question("First?", "answered", ChatMode.NORMAL, datetime(2026, 1, 1, tzinfo=UTC)),
+            _question("Second?", "declined", ChatMode.INTERVIEW, datetime(2026, 1, 2, tzinfo=UTC)),
+            _question("Third?", "answered", ChatMode.INTERVIEW, datetime(2026, 1, 3, tzinfo=UTC)),
+        ]
+    )
+    db.flush()
+    history = SqlAlchemyQuestionHistory(db)
+
+    page = history.page(QuestionFilter(), limit=2, offset=0)
+    assert ([q.question for q in page.items], page.total) == (["Third?", "Second?"], 3)
+
+    page = history.page(QuestionFilter(outcome="answered", mode=ChatMode.INTERVIEW), 10, 0)
+    assert ([q.question for q in page.items], page.total) == (["Third?"], 1)

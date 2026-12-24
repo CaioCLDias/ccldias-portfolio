@@ -25,6 +25,10 @@ class FinishReason(StrEnum):
     TRUNCATED = "truncated"
 
 
+QuestionOutcome = Literal["answered", "declined", "truncated", "error", "aborted"]
+"""How a recorded question ended: a FinishReason, or the model failing, or the visitor leaving."""
+
+
 class DeclineReason(StrEnum):
     OFF_TOPIC = "off_topic"
     MANIPULATION = "manipulation"
