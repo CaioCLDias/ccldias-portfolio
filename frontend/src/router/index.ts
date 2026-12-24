@@ -46,6 +46,11 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', name: 'admin', redirect: { name: 'admin-list', params: { resource: 'profile' } } },
       {
+        path: 'questions',
+        name: 'admin-questions',
+        component: () => import('@/admin/views/ChatQuestionsPage.vue'),
+      },
+      {
         path: ':resource',
         name: 'admin-list',
         component: () => import('@/admin/views/ResourceListPage.vue'),

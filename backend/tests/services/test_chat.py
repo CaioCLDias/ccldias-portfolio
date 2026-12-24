@@ -136,6 +136,8 @@ def test_records_the_question_without_the_ip() -> None:
 
     (entry,) = log.entries
     assert entry.question == "Resume?"
+    assert entry.mode is ChatMode.NORMAL
+    assert entry.answer == "Here."
     assert entry.outcome == "answered"
     assert entry.tools == ["get_resume_link"]
     assert entry.usage.cache_read_tokens == 80
@@ -143,6 +145,23 @@ def test_records_the_question_without_the_ip() -> None:
     assert entry.ip_hash == DailyIpHasher(lambda: b"test-secret").digest(
         "203.0.113.7", date(2026, 12, 21)
     )
+
+
+def test_records_which_persona_answered() -> None:
+    log = MemoryQuestionLog()
+    service = chat_service(ScriptedChatModel([Say("Hi")]), log)
+
+    list(service.ask("Hi", [], Locale.EN, "ip", ChatMode.INTERVIEW))
+
+    assert log.entries[0].mode is ChatMode.INTERVIEW
+
+
+def test_a_declined_question_records_no_answer() -> None:
+    log = MemoryQuestionLog()
+
+    ask(ScriptedChatModel([Call("decline_question", {"reason": "off_topic"})]), log=log)
+
+    assert log.entries[0].answer is None
 
 
 def test_a_failing_log_does_not_break_the_answer() -> None:

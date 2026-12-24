@@ -5,6 +5,7 @@ from sqlalchemy import DateTime, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.domain.chat import ChatMode
 from app.domain.locale import Locale
 from app.models.base import Base, str_enum
 
@@ -19,7 +20,11 @@ class ChatQuestion(Base):
         DateTime(timezone=True), server_default=func.now(), index=True
     )
     locale: Mapped[Locale] = mapped_column(str_enum(Locale, length=5))
+    mode: Mapped[ChatMode] = mapped_column(
+        str_enum(ChatMode, length=20), server_default=ChatMode.NORMAL.value
+    )
     question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str | None] = mapped_column(Text)
     ip_hash: Mapped[str] = mapped_column(String(64), index=True)
     outcome: Mapped[str] = mapped_column(String(20))
     decline_reason: Mapped[str | None] = mapped_column(String(20))

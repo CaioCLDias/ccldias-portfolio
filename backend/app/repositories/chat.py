@@ -2,11 +2,12 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
 
-from sqlalchemy import delete
+from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.models import ChatQuestion
 from app.services.chat import QuestionRecord
+from app.services.chat_questions import AskedQuestion, QuestionFilter, QuestionPage
 
 
 class SqlAlchemyQuestionLog:
@@ -21,7 +22,9 @@ class SqlAlchemyQuestionLog:
             session.add(
                 ChatQuestion(
                     locale=entry.locale,
+                    mode=entry.mode,
                     question=entry.question,
+                    answer=entry.answer,
                     ip_hash=entry.ip_hash,
                     outcome=entry.outcome,
                     decline_reason=entry.decline.value if entry.decline else None,
@@ -37,3 +40,46 @@ class SqlAlchemyQuestionLog:
             result = session.execute(delete(ChatQuestion).where(ChatQuestion.created_at < cutoff))
             session.commit()
             return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+class SqlAlchemyQuestionHistory:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def page(self, filters: QuestionFilter, limit: int, offset: int) -> QuestionPage:
+        conditions = _conditions(filters)
+        total = self._session.scalar(
+            select(func.count()).select_from(ChatQuestion).where(*conditions)
+        )
+        rows = self._session.scalars(
+            select(ChatQuestion)
+            .where(*conditions)
+            .order_by(ChatQuestion.created_at.desc(), ChatQuestion.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return QuestionPage(items=[_asked(row) for row in rows], total=int(total or 0))
+
+
+def _conditions(filters: QuestionFilter) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = []
+    if filters.outcome is not None:
+        conditions.append(ChatQuestion.outcome == filters.outcome)
+    if filters.mode is not None:
+        conditions.append(ChatQuestion.mode == filters.mode)
+    return conditions
+
+
+def _asked(row: ChatQuestion) -> AskedQuestion:
+    return AskedQuestion(
+        id=row.id,
+        created_at=row.created_at,
+        locale=row.locale,
+        mode=row.mode,
+        question=row.question,
+        answer=row.answer,
+        outcome=row.outcome,
+        decline_reason=row.decline_reason,
+        tools=list(row.tools),
+        latency_ms=row.latency_ms,
+    )

@@ -102,6 +102,8 @@ class QuestionRecord:
 
     question: str
     locale: Locale
+    mode: ChatMode
+    answer: str | None
     ip_hash: str
     outcome: str
     decline: DeclineReason | None
@@ -153,6 +155,7 @@ class ChatDependencies:
 @dataclass(slots=True)
 class _Progress:
     tools: list[str] = field(default_factory=list)
+    text: list[str] = field(default_factory=list)
     sources: list[Source] = field(default_factory=list)
     decline: DeclineReason | None = None
     stop: str | None = None
@@ -199,7 +202,7 @@ class ChatService:
         toolbox = PortfolioToolbox(resume, self._deps.site_url)
         conversation = [*history[-MAX_HISTORY_TURNS:], ChatTurn("user", text)]
         ip_hash = self._deps.ip_hasher.digest(client_ip, now.date())
-        return self._answer(model, prompt, conversation, toolbox, locale, ip_hash)
+        return self._answer(model, prompt, conversation, toolbox, locale, mode, ip_hash)
 
     def _answer(
         self,
@@ -208,6 +211,7 @@ class ChatService:
         conversation: list[ChatTurn],
         toolbox: Toolbox,
         locale: Locale,
+        mode: ChatMode,
         ip_hash: str,
     ) -> Generator[ChatEvent]:
         started = time.perf_counter()
@@ -216,6 +220,7 @@ class ChatService:
         try:
             for event in model.stream(prompt, conversation, toolbox):
                 if isinstance(event, TextDelta):
+                    progress.text.append(event.text)
                     yield event
                 elif isinstance(event, ToolUsed):
                     progress.add(event)
@@ -233,12 +238,15 @@ class ChatService:
             raise
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)
-            self._record(conversation[-1].text, locale, ip_hash, outcome, progress, latency_ms)
+            self._record(
+                conversation[-1].text, locale, mode, ip_hash, outcome, progress, latency_ms
+            )
 
     def _record(
         self,
         question: str,
         locale: Locale,
+        mode: ChatMode,
         ip_hash: str,
         outcome: str,
         progress: _Progress,
@@ -247,6 +255,8 @@ class ChatService:
         record = QuestionRecord(
             question=question,
             locale=locale,
+            mode=mode,
+            answer="".join(progress.text) or None,
             ip_hash=ip_hash,
             outcome=outcome,
             decline=progress.decline,

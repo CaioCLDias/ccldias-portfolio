@@ -15,6 +15,7 @@ from app.services.chat import (
     QuestionRecord,
     Toolbox,
 )
+from app.services.chat_questions import AskedQuestion, QuestionFilter, QuestionPage
 
 NOW = datetime(2026, 12, 21, 15, 0, tzinfo=UTC)
 
@@ -155,3 +156,15 @@ def chat_service(
             site_url="https://ccldias.example",
         )
     )
+
+
+@dataclass
+class RecordingHistory:
+    """Returns the given questions and remembers each page it was asked for."""
+
+    items: list[AskedQuestion] = field(default_factory=list)
+    calls: list[tuple[QuestionFilter, int, int]] = field(default_factory=list)
+
+    def page(self, filters: QuestionFilter, limit: int, offset: int) -> QuestionPage:
+        self.calls.append((filters, limit, offset))
+        return QuestionPage(items=list(self.items), total=len(self.items))

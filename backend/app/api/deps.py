@@ -23,7 +23,7 @@ from app.repositories.admin import (
     SqlAlchemyAdminUserRepository,
     SqlAlchemyAuditTrail,
 )
-from app.repositories.chat import SqlAlchemyQuestionLog
+from app.repositories.chat import SqlAlchemyQuestionHistory, SqlAlchemyQuestionLog
 from app.repositories.content import SqlAlchemyContentRepository, SqlAlchemyProjectRepository
 from app.repositories.media import SqlAlchemyMediaRepository, SqlAlchemyMediaUsage
 from app.repositories.translations import (
@@ -34,6 +34,7 @@ from app.services.admin_accounts import AdminAccountService
 from app.services.admin_content import AdminContentDependencies
 from app.services.auth import AuthDependencies, AuthService
 from app.services.chat import ChatDependencies, ChatModel, ChatService, DailyIpHasher
+from app.services.chat_questions import ChatQuestionsService
 from app.services.health import DatabaseProbe, HealthService
 from app.services.localization import ContentLocalizer
 from app.services.media import ImageNormalizer, MediaDependencies, MediaService, ObjectStorage
@@ -269,3 +270,10 @@ def get_media_service(
 
 
 MediaServiceDep = Annotated[MediaService, Depends(get_media_service)]
+
+
+def get_chat_questions_service(session: DbSession) -> ChatQuestionsService:
+    return ChatQuestionsService(SqlAlchemyQuestionHistory(session))
+
+
+ChatQuestionsServiceDep = Annotated[ChatQuestionsService, Depends(get_chat_questions_service)]

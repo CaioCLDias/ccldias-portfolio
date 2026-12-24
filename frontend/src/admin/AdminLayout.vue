@@ -59,6 +59,15 @@ async function logout(): Promise<void> {
               {{ t(`admin.resources.${resource.path}`) }}
             </RouterLink>
           </li>
+          <li class="md:mt-3 md:border-t md:border-gray-800 md:pt-3">
+            <RouterLink
+              :to="{ name: 'admin-questions' }"
+              class="block rounded px-3 py-2 hover:bg-white/10"
+              active-class="bg-blue-600 hover:bg-blue-600"
+            >
+              {{ t('admin.questions.title') }}
+            </RouterLink>
+          </li>
         </ul>
       </nav>
       <main class="min-w-0 flex-1">
