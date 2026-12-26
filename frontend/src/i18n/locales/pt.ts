@@ -57,6 +57,8 @@ const pt: Messages = {
     you: 'Você',
     assistant: 'Assistente',
     writing: 'Escrevendo',
+    thinking: 'Pensando',
+    purring: 'Ron-ron',
     sources: 'Fontes',
     stopped: 'Interrompido.',
     truncated: 'A resposta foi cortada.',
@@ -69,11 +71,11 @@ const pt: Messages = {
     personas: {
       normal: {
         tagline: 'Modo conversa: respostas com contexto.',
-        greeting: 'Oi! Sou a Aurora, gata do Caio e copiloto deste site. Pergunte sobre a experiência, os projetos ou a stack dele.',
+        greeting: 'Miau! Sou a Aurora, gata do Caio e copiloto deste site. Pergunte sobre a experiência, os projetos ou a stack dele.',
       },
       interview: {
         tagline: 'Modo entrevista: direto ao ponto, com evidências.',
-        greeting: 'Sou a Lua, a outra gata do Caio. No modo entrevista respondo direto, com evidências e fontes. Qual vaga você quer preencher?',
+        greeting: 'Miau. Sou a Lua, a outra gata do Caio. No modo entrevista respondo direto, com evidências e fontes. Qual vaga você quer preencher?',
       },
     },
   },
