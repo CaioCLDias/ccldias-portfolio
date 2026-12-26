@@ -11,6 +11,8 @@ import { useErrorMessage } from '@/composables/useErrorMessage'
 import { useLocale } from '@/composables/useLocale'
 import { useChatStore } from '@/stores/chat'
 
+import TypingIndicator from './TypingIndicator.vue'
+
 const props = defineProps<{
   api?: ChatApi
   /** Fills its container (the floating panel) instead of growing with the page. */
@@ -124,23 +126,7 @@ defineExpose({ focus })
           >
             {{ message.text }}
           </p>
-          <p
-            v-else-if="message.status === 'streaming'"
-            class="flex items-end gap-1 text-gray-400"
-          >
-            <span class="motion-safe:animate-pulse">{{ t('chat.writing') }}</span>
-            <span
-              aria-hidden="true"
-              class="mb-1.5 flex gap-1"
-            >
-              <span
-                v-for="dot in 3"
-                :key="dot"
-                class="typing-dot h-1 w-1 rounded-full bg-accent"
-                :style="{ animationDelay: `${(dot - 1) * 150}ms` }"
-              />
-            </span>
-          </p>
+          <TypingIndicator v-else-if="message.status === 'streaming'" />
           <p
             v-if="statusNote(message)"
             class="mt-1 text-sm"
@@ -252,24 +238,3 @@ defineExpose({ focus })
     </form>
   </div>
 </template>
-
-<style scoped>
-@media (prefers-reduced-motion: no-preference) {
-  .typing-dot {
-    animation: typing-dot 1s ease-in-out infinite;
-  }
-}
-
-@keyframes typing-dot {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.4;
-  }
-  30% {
-    transform: translateY(-4px);
-    opacity: 1;
-  }
-}
-</style>

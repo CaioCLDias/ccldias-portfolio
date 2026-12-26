@@ -55,6 +55,8 @@ const en = {
     you: 'You',
     assistant: 'Assistant',
     writing: 'Writing',
+    thinking: 'Thinking',
+    purring: 'Purr',
     sources: 'Sources',
     stopped: 'Stopped.',
     truncated: 'The answer was cut short.',
@@ -67,11 +69,11 @@ const en = {
     personas: {
       normal: {
         tagline: 'Conversation mode: answers with context.',
-        greeting: 'Hi! I\'m Aurora, Caio\'s cat and copilot on this site. Ask me about his experience, projects or stack.',
+        greeting: 'Meow! I\'m Aurora, Caio\'s cat and copilot on this site. Ask me about his experience, projects or stack.',
       },
       interview: {
         tagline: 'Interview mode: straight to the point, with evidence.',
-        greeting: 'I\'m Lua, Caio\'s other cat. In interview mode I answer directly, with evidence and sources. Which role are you hiring for?',
+        greeting: 'Meow. I\'m Lua, Caio\'s other cat. In interview mode I answer directly, with evidence and sources. Which role are you hiring for?',
       },
     },
   },
