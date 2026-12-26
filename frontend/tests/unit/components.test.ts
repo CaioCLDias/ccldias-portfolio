@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import TranslationStatus from '@/admin/components/TranslationStatus.vue'
 import AppHeader from '@/components/AppHeader.vue'
@@ -123,21 +123,10 @@ describe('TranslationStatus', () => {
 })
 
 describe('TypingIndicator', () => {
-  it('alternates between thinking and purring, and tells screen readers it is writing', async () => {
-    vi.useFakeTimers()
-    try {
-      const { wrapper } = mountWithPlugins(TypingIndicator)
-      const label = () => wrapper.get('[data-testid="typing-label"]').text()
+  it('purrs on screen and tells screen readers it is writing', () => {
+    const { wrapper } = mountWithPlugins(TypingIndicator)
 
-      expect(label()).toBe('Thinking')
-      expect(wrapper.get('.sr-only').text()).toBe('Writing')
-      await vi.advanceTimersByTimeAsync(1600)
-      expect(label()).toBe('Purr')
-      await vi.advanceTimersByTimeAsync(1600)
-      expect(label()).toBe('Thinking')
-      wrapper.unmount()
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(wrapper.get('[data-testid="typing-label"]').text()).toBe('Purrr')
+    expect(wrapper.get('.sr-only').text()).toBe('Writing')
   })
 })

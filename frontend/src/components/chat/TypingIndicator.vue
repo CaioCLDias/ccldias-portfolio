@@ -1,18 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const ALTERNATE_EVERY_MS = 1600
-
 const { t } = useI18n()
-const purring = ref(false)
-const label = computed(() => (purring.value ? t('chat.purring') : t('chat.thinking')))
-
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  timer = setInterval(() => (purring.value = !purring.value), ALTERNATE_EVERY_MS)
-})
-onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
@@ -22,7 +11,7 @@ onBeforeUnmount(() => clearInterval(timer))
       aria-hidden="true"
       class="motion-safe:animate-pulse"
       data-testid="typing-label"
-    >{{ label }}</span>
+    >{{ t('chat.purring') }}</span>
     <span
       aria-hidden="true"
       class="mb-1.5 flex gap-1"

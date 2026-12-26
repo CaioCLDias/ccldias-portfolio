@@ -57,7 +57,6 @@ const pt: Messages = {
     you: 'Você',
     assistant: 'Assistente',
     writing: 'Escrevendo',
-    thinking: 'Pensando',
     purring: 'Ron-ron',
     sources: 'Fontes',
     stopped: 'Interrompido.',
