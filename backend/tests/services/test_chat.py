@@ -21,7 +21,14 @@ from app.services.chat import (
     DailyIpHasher,
     InvalidQuestionError,
 )
-from tests.fakes.chat import Call, MemoryQuestionLog, Say, ScriptedChatModel, chat_service
+from tests.fakes.chat import (
+    FEEDBACK_TOKEN,
+    Call,
+    MemoryQuestionLog,
+    Say,
+    ScriptedChatModel,
+    chat_service,
+)
 
 
 def text_of(events: list[ChatEvent]) -> str:
@@ -54,6 +61,7 @@ def test_streams_the_answer_and_cites_the_tools_used() -> None:
     done = completion(events)
     assert done.finish is FinishReason.ANSWERED
     assert done.sources == [Source(SourceKind.PROJECT, "Olla Chat", "olla-chat")]
+    assert done.feedback_token == FEEDBACK_TOKEN
 
 
 def test_prompt_holds_the_portfolio_in_the_site_language() -> None:
@@ -88,6 +96,7 @@ def test_a_declined_question_gets_the_fixed_message_and_no_sources() -> None:
         DeclineReason.MANIPULATION,
         [],
     )
+    assert done.feedback_token == FEEDBACK_TOKEN
 
 
 def test_a_model_refusal_is_reported_as_declined() -> None:
@@ -138,6 +147,7 @@ def test_records_the_question_without_the_ip() -> None:
     assert entry.question == "Resume?"
     assert entry.mode is ChatMode.NORMAL
     assert entry.answer == "Here."
+    assert entry.feedback_token == FEEDBACK_TOKEN
     assert entry.outcome == "answered"
     assert entry.tools == ["get_resume_link"]
     assert entry.usage.cache_read_tokens == 80

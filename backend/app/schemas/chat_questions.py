@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from app.domain.chat import ChatMode
+from app.domain.chat import ChatMode, Rating
 from app.domain.locale import Locale
 
 
@@ -20,6 +20,7 @@ class AskedQuestionOut(BaseModel):
     decline_reason: str | None
     tools: Sequence[str]
     latency_ms: int
+    rating: Rating | None
 
 
 class QuestionPageOut(BaseModel):

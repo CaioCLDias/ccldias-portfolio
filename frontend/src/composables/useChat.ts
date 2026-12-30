@@ -7,7 +7,7 @@ import {
   MAX_HISTORY_TURNS,
   MAX_QUESTION_LENGTH,
 } from '@/api/chat'
-import type { ChatDone, ChatMode, ChatSource, ChatTurn, Locale } from '@/api/types'
+import type { ChatDone, ChatMode, ChatRating, ChatSource, ChatTurn, Locale } from '@/api/types'
 import { prefersMotion, Typewriter, type TypewriterOptions } from '@/chat/typewriter'
 
 export type MessageStatus = 'streaming' | 'answered' | 'declined' | 'truncated' | 'stopped' | 'error'
@@ -21,6 +21,9 @@ export interface ChatMessage {
   /** The persona that answered (assistant messages). */
   mode: ChatMode
   error?: ApiError
+  /** Set once the answer is complete; lets the visitor rate it. */
+  feedbackToken?: string
+  rating?: ChatRating | null
 }
 
 export interface AskOptions {
@@ -91,6 +94,7 @@ export function useChat(
       } else {
         answer.status = finished?.finish ?? 'answered'
         answer.sources = finished?.sources ?? []
+        answer.feedbackToken = finished?.feedback_token ?? undefined
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -103,6 +107,23 @@ export function useChat(
     } finally {
       controller = undefined
       typewriter = undefined
+    }
+  }
+
+  /**
+   * Rates an answer; picking the same rating again takes it back. Shown at once, undone if the
+   * server refuses it.
+   */
+  async function rate(message: ChatMessage, rating: ChatRating, api: ChatApi = defaultApi): Promise<void> {
+    const token = message.feedbackToken
+    if (!token) return
+    const previous = message.rating ?? null
+    const next = previous === rating ? null : rating
+    message.rating = next
+    try {
+      await api.rate(token, next)
+    } catch {
+      if (message.rating === next) message.rating = previous
     }
   }
 
@@ -119,5 +140,5 @@ export function useChat(
 
   if (getCurrentScope()) onScopeDispose(stop)
 
-  return { messages, busy, ask, stop, clear }
+  return { messages, busy, ask, rate, stop, clear }
 }

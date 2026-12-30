@@ -2,7 +2,15 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
-from app.domain.chat import ChatTurn, ModelEvent, ModelFinished, TextDelta, TokenUsage, ToolUsed
+from app.domain.chat import (
+    ChatTurn,
+    ModelEvent,
+    ModelFinished,
+    Rating,
+    TextDelta,
+    TokenUsage,
+    ToolUsed,
+)
 from app.domain.content import ProjectKind
 from app.domain.locale import Locale
 from app.schemas.content import ExperienceOut, ProfileOut, ProjectOut, ResumeOut
@@ -141,6 +149,9 @@ class FixedClock:
         return NOW
 
 
+FEEDBACK_TOKEN = "feedback-token-0123456789"
+
+
 def chat_service(
     model: ChatModel | None,
     log: MemoryQuestionLog | None = None,
@@ -154,6 +165,7 @@ def chat_service(
             ip_hasher=DailyIpHasher(lambda: b"test-secret"),
             clock=FixedClock(),
             site_url="https://ccldias.example",
+            new_token=lambda: FEEDBACK_TOKEN,
         )
     )
 
@@ -168,3 +180,17 @@ class RecordingHistory:
     def page(self, filters: QuestionFilter, limit: int, offset: int) -> QuestionPage:
         self.calls.append((filters, limit, offset))
         return QuestionPage(items=list(self.items), total=len(self.items))
+
+
+@dataclass
+class MemoryRatings:
+    """Answers by feedback token; remembers each rating it was given."""
+
+    tokens: set[str] = field(default_factory=set)
+    ratings: dict[str, Rating | None] = field(default_factory=dict)
+
+    def rate(self, feedback_token: str, rating: Rating | None) -> bool:
+        if feedback_token not in self.tokens:
+            return False
+        self.ratings[feedback_token] = rating
+        return True

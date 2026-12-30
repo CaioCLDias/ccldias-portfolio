@@ -11,6 +11,7 @@ import { useErrorMessage } from '@/composables/useErrorMessage'
 import { useLocale } from '@/composables/useLocale'
 import { useChatStore } from '@/stores/chat'
 
+import AnswerFeedback from './AnswerFeedback.vue'
 import TypingIndicator from './TypingIndicator.vue'
 
 const props = defineProps<{
@@ -67,6 +68,12 @@ function statusNote(message: ChatMessage): string | undefined {
   return message.error?.code === 'rate_limited'
     ? t('chat.rateLimited')
     : errorMessage(message.error)
+}
+
+const RATEABLE = new Set<ChatMessage['status']>(['answered', 'declined', 'truncated'])
+
+function canRate(message: ChatMessage): boolean {
+  return message.role === 'assistant' && Boolean(message.feedbackToken) && RATEABLE.has(message.status)
 }
 
 function focus(): void {
@@ -154,6 +161,11 @@ defineExpose({ focus })
               </li>
             </ul>
           </div>
+          <AnswerFeedback
+            v-if="canRate(message)"
+            :message="message"
+            :api="api"
+          />
         </li>
       </ol>
 

@@ -17,7 +17,7 @@ function storedMode(): ChatMode | null {
 
 /** The one conversation shared by the inline chat on the Home and the floating panel. */
 export const useChatStore = defineStore('chat', () => {
-  const { messages, busy, ask, stop, clear } = useChat()
+  const { messages, busy, ask, rate, stop, clear } = useChat()
   const mode = ref<ChatMode>(storedMode() ?? 'normal')
   const panelOpen = ref(false)
   const inlineVisible = ref(false)
@@ -36,5 +36,5 @@ export const useChatStore = defineStore('chat', () => {
     if (!storedMode() && !messages.value.length) mode.value = next
   }
 
-  return { messages, busy, ask, stop, clear, mode, setMode, suggestMode, panelOpen, inlineVisible }
+  return { messages, busy, ask, rate, stop, clear, mode, setMode, suggestMode, panelOpen, inlineVisible }
 })

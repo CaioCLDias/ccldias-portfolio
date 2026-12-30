@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     chat_tool_rounds: int = Field(default=2, ge=0, le=5)
     chat_rate_limit: str = "10/hour"
     chat_global_rate_limit: str = "100/day"
+    chat_feedback_rate_limit: str = "60/hour"
     site_url: str = "http://localhost:5173"
 
     # Cloudflare R2 (S3 API). Without the keys, image uploads are disabled, not broken.

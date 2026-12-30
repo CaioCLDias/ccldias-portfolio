@@ -5,10 +5,20 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 
-from app.api.deps import get_chat_service
+from app.api.deps import get_chat_feedback_service, get_chat_service
 from app.core.config import get_settings
 from app.services.chat import ChatFailedError, ChatService
-from tests.fakes.chat import Call, MemoryQuestionLog, Say, ScriptedChatModel, chat_service
+from app.services.chat_feedback import ChatFeedbackService
+from tests.fakes.admin import FakeTransaction
+from tests.fakes.chat import (
+    FEEDBACK_TOKEN,
+    Call,
+    MemoryQuestionLog,
+    MemoryRatings,
+    Say,
+    ScriptedChatModel,
+    chat_service,
+)
 
 QUESTION = {"question": "What is Olla Chat?"}
 
@@ -49,6 +59,7 @@ def test_streams_deltas_then_done(app: FastAPI, client: TestClient) -> None:
                 "finish": "answered",
                 "decline_reason": None,
                 "sources": [{"kind": "project", "label": "Olla Chat", "ref": "olla-chat"}],
+                "feedback_token": FEEDBACK_TOKEN,
             },
         ),
     ]
@@ -209,3 +220,60 @@ def test_the_mode_picks_the_persona(app: FastAPI, client: TestClient) -> None:
 
     assert "Aurora" in model.prompts[0].persona
     assert "Lua" in model.prompts[1].persona
+
+
+FEEDBACK_URL = "/api/v1/chat/feedback"
+
+
+def use_ratings(app: FastAPI, ratings: MemoryRatings) -> None:
+    service = ChatFeedbackService(ratings, FakeTransaction())
+    app.dependency_overrides[get_chat_feedback_service] = lambda: service
+
+
+def test_rates_an_answer(app: FastAPI, client: TestClient) -> None:
+    ratings = MemoryRatings({FEEDBACK_TOKEN})
+    use_ratings(app, ratings)
+
+    response = client.post(FEEDBACK_URL, json={"feedback_token": FEEDBACK_TOKEN, "rating": "down"})
+
+    assert response.status_code == 204
+    assert ratings.ratings == {FEEDBACK_TOKEN: "down"}
+
+
+def test_rating_null_takes_it_back(app: FastAPI, client: TestClient) -> None:
+    ratings = MemoryRatings({FEEDBACK_TOKEN})
+    use_ratings(app, ratings)
+
+    client.post(FEEDBACK_URL, json={"feedback_token": FEEDBACK_TOKEN, "rating": None})
+
+    assert ratings.ratings == {FEEDBACK_TOKEN: None}
+
+
+def test_an_unknown_answer_cannot_be_rated(app: FastAPI, client: TestClient) -> None:
+    use_ratings(app, MemoryRatings())
+
+    response = client.post(
+        FEEDBACK_URL, json={"feedback_token": "not-a-real-token-123", "rating": "up"}
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "answer_not_found"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"feedback_token": FEEDBACK_TOKEN, "rating": "meh"},
+        {"feedback_token": "short", "rating": "up"},
+        {"feedback_token": FEEDBACK_TOKEN},
+        {"feedback_token": FEEDBACK_TOKEN, "rating": "up", "question_id": 1},
+    ],
+)
+def test_rejects_malformed_feedback(
+    app: FastAPI, client: TestClient, body: dict[str, object]
+) -> None:
+    ratings = MemoryRatings({FEEDBACK_TOKEN})
+    use_ratings(app, ratings)
+
+    assert client.post(FEEDBACK_URL, json=body).status_code == 422
+    assert ratings.ratings == {}

@@ -10,6 +10,7 @@ from app.domain.chat import (
     ChatMode,
     DeclineReason,
     FinishReason,
+    Rating,
     SourceKind,
 )
 
@@ -56,11 +57,20 @@ class ChatDoneOut(BaseModel):
     finish: FinishReason
     decline_reason: DeclineReason | None
     sources: list[ChatSourceOut]
+    feedback_token: str | None
 
     @classmethod
     def from_event(cls, event: ChatCompleted) -> "ChatDoneOut":
         return cls(
             finish=event.finish,
             decline_reason=event.decline,
+            feedback_token=event.feedback_token,
             sources=[ChatSourceOut(kind=s.kind, label=s.label, ref=s.ref) for s in event.sources],
         )
+
+
+class ChatFeedbackIn(_Input):
+    """`rating: null` takes a rating back."""
+
+    feedback_token: str = Field(min_length=16, max_length=64)
+    rating: Rating | None

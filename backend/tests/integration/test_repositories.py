@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.chat import ChatMode, DeclineReason, TokenUsage
+from app.domain.chat import ChatMode, DeclineReason, Rating, TokenUsage
 from app.domain.content import EntityType, ProjectKind, TranslationSource
 from app.domain.locale import Locale
 from app.models import AdminSession, AdminUser, AuditLog, ChatQuestion, Experience
@@ -12,7 +12,11 @@ from app.repositories.admin import (
     SqlAlchemyAdminUserRepository,
     SqlAlchemyAuditTrail,
 )
-from app.repositories.chat import SqlAlchemyQuestionHistory, SqlAlchemyQuestionLog
+from app.repositories.chat import (
+    SqlAlchemyAnswerRatings,
+    SqlAlchemyQuestionHistory,
+    SqlAlchemyQuestionLog,
+)
 from app.repositories.content import (
     DuplicateContentError,
     SqlAlchemyContentRepository,
@@ -118,6 +122,7 @@ def test_question_log_stores_the_question_without_the_ip(db: Session) -> None:
             mode=ChatMode.INTERVIEW,
             answer=None,
             ip_hash="a" * 64,
+            feedback_token="token-a-0123456789",
             outcome="declined",
             decline=DeclineReason.OFF_TOPIC,
             tools=["decline_question"],
@@ -160,6 +165,7 @@ def test_question_log_purges_old_questions(db: Session) -> None:
             ChatMode.NORMAL,
             "Hi.",
             "c" * 64,
+            "token-c-0123456789",
             "answered",
             None,
             [],
@@ -203,3 +209,19 @@ def test_question_history_pages_newest_first_and_filters(db: Session) -> None:
 
     page = history.page(QuestionFilter(outcome="answered", mode=ChatMode.INTERVIEW), 10, 0)
     assert ([q.question for q in page.items], page.total) == (["Third?"], 1)
+
+
+def test_answers_are_rated_by_token_and_filtered_by_rating(db: Session) -> None:
+    rated = _question("Rated?", "answered", ChatMode.NORMAL, datetime(2026, 1, 1, tzinfo=UTC))
+    rated.feedback_token = "token-rated-0123456789"
+    db.add_all(
+        [rated, _question("Other?", "answered", ChatMode.NORMAL, datetime(2026, 1, 2, tzinfo=UTC))]
+    )
+    db.flush()
+    ratings = SqlAlchemyAnswerRatings(db)
+
+    assert ratings.rate("token-rated-0123456789", Rating.DOWN) is True
+    assert ratings.rate("no-such-token-0123456", Rating.UP) is False
+
+    page = SqlAlchemyQuestionHistory(db).page(QuestionFilter(rating=Rating.DOWN), 10, 0)
+    assert [(q.question, q.rating) for q in page.items] == [("Rated?", Rating.DOWN)]

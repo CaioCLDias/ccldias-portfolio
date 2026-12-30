@@ -1,7 +1,7 @@
 import { ApiError } from './errors'
 import type { HttpClient } from './http'
 import { readSse } from './sse'
-import type { ChatDone, ChatRequest, ChatStreamEvent, Locale } from './types'
+import type { ChatDone, ChatRating, ChatRequest, ChatStreamEvent, Locale } from './types'
 
 export const MAX_QUESTION_LENGTH = 500
 export const MAX_HISTORY_TURNS = 4
@@ -10,6 +10,8 @@ export const MAX_HISTORY_TURN_LENGTH = 1000
 export interface ChatApi {
   /** Streams the answer; an error sent mid-stream is thrown as an ApiError. */
   ask(request: ChatRequest, lang: Locale, signal?: AbortSignal): AsyncGenerator<ChatStreamEvent>
+  /** `null` takes the rating back. */
+  rate(feedbackToken: string, rating: ChatRating | null): Promise<void>
 }
 
 interface StreamError {
@@ -32,5 +34,8 @@ export const createChatApi = (http: HttpClient): ChatApi => ({
         throw new ApiError(200, code, text, details ?? {})
       }
     }
+  },
+  async rate(feedbackToken, rating) {
+    await http.request<void>('POST', '/chat/feedback', { body: { feedback_token: feedbackToken, rating } })
   },
 })

@@ -23,7 +23,11 @@ from app.repositories.admin import (
     SqlAlchemyAdminUserRepository,
     SqlAlchemyAuditTrail,
 )
-from app.repositories.chat import SqlAlchemyQuestionHistory, SqlAlchemyQuestionLog
+from app.repositories.chat import (
+    SqlAlchemyAnswerRatings,
+    SqlAlchemyQuestionHistory,
+    SqlAlchemyQuestionLog,
+)
 from app.repositories.content import SqlAlchemyContentRepository, SqlAlchemyProjectRepository
 from app.repositories.media import SqlAlchemyMediaRepository, SqlAlchemyMediaUsage
 from app.repositories.translations import (
@@ -34,6 +38,7 @@ from app.services.admin_accounts import AdminAccountService
 from app.services.admin_content import AdminContentDependencies
 from app.services.auth import AuthDependencies, AuthService
 from app.services.chat import ChatDependencies, ChatModel, ChatService, DailyIpHasher
+from app.services.chat_feedback import ChatFeedbackService
 from app.services.chat_questions import ChatQuestionsService
 from app.services.health import DatabaseProbe, HealthService
 from app.services.localization import ContentLocalizer
@@ -277,3 +282,10 @@ def get_chat_questions_service(session: DbSession) -> ChatQuestionsService:
 
 
 ChatQuestionsServiceDep = Annotated[ChatQuestionsService, Depends(get_chat_questions_service)]
+
+
+def get_chat_feedback_service(session: DbSession) -> ChatFeedbackService:
+    return ChatFeedbackService(SqlAlchemyAnswerRatings(session), transaction=session)
+
+
+ChatFeedbackServiceDep = Annotated[ChatFeedbackService, Depends(get_chat_feedback_service)]

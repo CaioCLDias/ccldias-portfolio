@@ -18,6 +18,7 @@ const asked = (id: number, overrides: Partial<AskedQuestion> = {}): AskedQuestio
   decline_reason: null,
   tools: ['get_project'],
   latency_ms: 1200,
+  rating: null,
   ...overrides,
 })
 
@@ -37,17 +38,26 @@ describe('ChatQuestionsPage', () => {
     expect(wrapper.text()).toContain('1 question')
   })
 
+  it('shows how the visitor rated the answer', async () => {
+    vi.spyOn(chatQuestionsApi, 'list').mockResolvedValue({ items: [asked(1, { rating: 'down' })], total: 1 })
+    const { wrapper } = mountWithPlugins(ChatQuestionsPage)
+    await flushPromises()
+
+    expect(wrapper.get('li').text()).toContain('Not helpful')
+  })
+
   it('reloads from the start when a filter changes', async () => {
     const list = vi.spyOn(chatQuestionsApi, 'list').mockResolvedValue({ items: [], total: 0 })
     const { wrapper } = mountWithPlugins(ChatQuestionsPage)
     await flushPromises()
 
-    const [outcome, persona] = wrapper.findAll('select')
+    const [outcome, persona, rating] = wrapper.findAll('select')
     await outcome!.setValue('declined')
     await persona!.setValue('normal')
+    await rating!.setValue('down')
     await flushPromises()
 
-    expect(list).toHaveBeenLastCalledWith({ outcome: 'declined', mode: 'normal', limit: 50, offset: 0 })
+    expect(list).toHaveBeenLastCalledWith({ outcome: 'declined', mode: 'normal', rating: 'down', limit: 50, offset: 0 })
     expect(wrapper.text()).toContain('No questions match these filters.')
   })
 
@@ -62,7 +72,7 @@ describe('ChatQuestionsPage', () => {
     await wrapper.get('button').trigger('click')
     await flushPromises()
 
-    expect(list).toHaveBeenLastCalledWith({ outcome: undefined, mode: undefined, limit: 50, offset: 1 })
+    expect(list).toHaveBeenLastCalledWith({ outcome: undefined, mode: undefined, rating: undefined, limit: 50, offset: 1 })
     expect(wrapper.findAll('li').map((li) => li.find('p').text())).toEqual(['Question 1?', 'Question 2?'])
     expect(wrapper.find('button').exists()).toBe(false)
   })

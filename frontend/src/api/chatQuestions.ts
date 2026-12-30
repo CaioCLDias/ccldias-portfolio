@@ -1,9 +1,10 @@
 import type { HttpClient } from './http'
-import type { ChatMode, QuestionOutcome, QuestionPage } from './types'
+import type { ChatMode, ChatRating, QuestionOutcome, QuestionPage } from './types'
 
 export interface QuestionQuery {
   outcome?: QuestionOutcome
   mode?: ChatMode
+  rating?: ChatRating
   limit?: number
   offset?: number
 }

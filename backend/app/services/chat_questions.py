@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from app.domain.chat import ChatMode, QuestionOutcome
+from app.domain.chat import ChatMode, QuestionOutcome, Rating
 from app.domain.locale import Locale
 
 MAX_PAGE_SIZE = 100
@@ -15,6 +15,7 @@ MAX_PAGE_SIZE = 100
 class QuestionFilter:
     outcome: QuestionOutcome | None = None
     mode: ChatMode | None = None
+    rating: Rating | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +30,7 @@ class AskedQuestion:
     decline_reason: str | None
     tools: Sequence[str]
     latency_ms: int
+    rating: Rating | None
 
 
 @dataclass(frozen=True, slots=True)
