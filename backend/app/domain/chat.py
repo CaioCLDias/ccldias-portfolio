@@ -29,6 +29,13 @@ QuestionOutcome = Literal["answered", "declined", "truncated", "error", "aborted
 """How a recorded question ended: a FinishReason, or the model failing, or the visitor leaving."""
 
 
+class Rating(StrEnum):
+    """A visitor's verdict on one answer."""
+
+    UP = "up"
+    DOWN = "down"
+
+
 class DeclineReason(StrEnum):
     OFF_TOPIC = "off_topic"
     MANIPULATION = "manipulation"
@@ -123,6 +130,8 @@ class ChatCompleted:
     finish: FinishReason
     sources: list[Source] = field(default_factory=list)
     decline: DeclineReason | None = None
+    feedback_token: str | None = None
+    """Lets the visitor rate this answer later; unguessable, so nobody can rate another's."""
 
 
 ChatEvent = TextDelta | ChatCompleted

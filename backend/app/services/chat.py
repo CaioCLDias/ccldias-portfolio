@@ -105,6 +105,7 @@ class QuestionRecord:
     mode: ChatMode
     answer: str | None
     ip_hash: str
+    feedback_token: str
     outcome: str
     decline: DeclineReason | None
     tools: list[str]
@@ -150,6 +151,7 @@ class ChatDependencies:
     ip_hasher: DailyIpHasher
     clock: Clock
     site_url: str
+    new_token: Callable[[], str] = lambda: secrets.token_urlsafe(24)
 
 
 @dataclass(slots=True)
@@ -216,6 +218,7 @@ class ChatService:
     ) -> Generator[ChatEvent]:
         started = time.perf_counter()
         progress = _Progress()
+        token = self._deps.new_token()
         outcome = "error"
         try:
             for event in model.stream(prompt, conversation, toolbox):
@@ -230,17 +233,16 @@ class ChatService:
             outcome = finish.value
             if finish is FinishReason.DECLINED:
                 yield TextDelta(DECLINE_MESSAGES[locale])
-                yield ChatCompleted(finish, decline=progress.decline)
+                yield ChatCompleted(finish, decline=progress.decline, feedback_token=token)
             else:
-                yield ChatCompleted(finish, sources=progress.sources)
+                yield ChatCompleted(finish, sources=progress.sources, feedback_token=token)
         except GeneratorExit:
             outcome = "aborted"
             raise
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)
-            self._record(
-                conversation[-1].text, locale, mode, ip_hash, outcome, progress, latency_ms
-            )
+            question = conversation[-1].text
+            self._record(question, locale, mode, ip_hash, token, outcome, progress, latency_ms)
 
     def _record(
         self,
@@ -248,6 +250,7 @@ class ChatService:
         locale: Locale,
         mode: ChatMode,
         ip_hash: str,
+        token: str,
         outcome: str,
         progress: _Progress,
         latency_ms: int,
@@ -258,6 +261,7 @@ class ChatService:
             mode=mode,
             answer="".join(progress.text) or None,
             ip_hash=ip_hash,
+            feedback_token=token,
             outcome=outcome,
             decline=progress.decline,
             tools=progress.tools,

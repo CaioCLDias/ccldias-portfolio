@@ -146,7 +146,11 @@ export interface ChatDone {
   finish: ChatFinish
   decline_reason: string | null
   sources: ChatSource[]
+  /** Rates this answer later through `ChatApi.rate`. */
+  feedback_token: string | null
 }
+
+export type ChatRating = 'up' | 'down'
 
 export type ChatStreamEvent = { type: 'delta'; text: string } | ({ type: 'done' } & ChatDone)
 
@@ -163,6 +167,7 @@ export interface AskedQuestion {
   decline_reason: string | null
   tools: string[]
   latency_ms: number
+  rating: ChatRating | null
 }
 
 export interface QuestionPage {

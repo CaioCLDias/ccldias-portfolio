@@ -8,17 +8,17 @@ the same `{code, message, details}` body.
 import logging
 from collections.abc import Iterator
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.api.deps import ChatServiceDep, LocaleQuery
+from app.api.deps import ChatFeedbackServiceDep, ChatServiceDep, LocaleQuery
 from app.api.rate_limit import client_ip, limiter
 from app.core.config import get_settings
 from app.core.errors import DomainError
 from app.domain.chat import ChatEvent, ChatTurn, TextDelta
 from app.domain.locale import DEFAULT_LOCALE as DEFAULT_LANG
-from app.schemas.chat import ChatDeltaOut, ChatDoneOut, ChatIn
+from app.schemas.chat import ChatDeltaOut, ChatDoneOut, ChatFeedbackIn, ChatIn
 from app.schemas.errors import ErrorBody, ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,10 @@ def _global_limit() -> str:
 
 def _global_key() -> str:
     return "chat-all-visitors"
+
+
+def _feedback_limit() -> str:
+    return get_settings().chat_feedback_rate_limit
 
 
 def sse_event(name: str, payload: BaseModel) -> str:
@@ -77,3 +81,18 @@ def chat(
     history = [ChatTurn(turn.role, turn.content) for turn in body.history]
     events = service.ask(body.question, history, lang, client_ip(request), body.mode)
     return StreamingResponse(chat_sse(events), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+@router.post(
+    "/chat/feedback",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        404: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+        429: {"model": ErrorResponse},
+    },
+)
+@limiter.limit(_feedback_limit)
+def rate_answer(request: Request, body: ChatFeedbackIn, service: ChatFeedbackServiceDep) -> None:
+    """Rates one answer with the token its `done` event carried."""
+    service.rate(body.feedback_token, body.rating)

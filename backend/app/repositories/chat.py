@@ -2,9 +2,10 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app.domain.chat import Rating
 from app.models import ChatQuestion
 from app.services.chat import QuestionRecord
 from app.services.chat_questions import AskedQuestion, QuestionFilter, QuestionPage
@@ -26,6 +27,7 @@ class SqlAlchemyQuestionLog:
                     question=entry.question,
                     answer=entry.answer,
                     ip_hash=entry.ip_hash,
+                    feedback_token=entry.feedback_token,
                     outcome=entry.outcome,
                     decline_reason=entry.decline.value if entry.decline else None,
                     tools=list(entry.tools),
@@ -61,12 +63,27 @@ class SqlAlchemyQuestionHistory:
         return QuestionPage(items=[_asked(row) for row in rows], total=int(total or 0))
 
 
+class SqlAlchemyAnswerRatings:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def rate(self, feedback_token: str, rating: Rating | None) -> bool:
+        result = self._session.execute(
+            update(ChatQuestion)
+            .where(ChatQuestion.feedback_token == feedback_token)
+            .values(rating=rating)
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
 def _conditions(filters: QuestionFilter) -> list[ColumnElement[bool]]:
     conditions: list[ColumnElement[bool]] = []
     if filters.outcome is not None:
         conditions.append(ChatQuestion.outcome == filters.outcome)
     if filters.mode is not None:
         conditions.append(ChatQuestion.mode == filters.mode)
+    if filters.rating is not None:
+        conditions.append(ChatQuestion.rating == filters.rating)
     return conditions
 
 
@@ -82,4 +99,5 @@ def _asked(row: ChatQuestion) -> AskedQuestion:
         decline_reason=row.decline_reason,
         tools=list(row.tools),
         latency_ms=row.latency_ms,
+        rating=row.rating,
     )

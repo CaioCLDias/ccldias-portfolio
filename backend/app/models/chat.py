@@ -5,7 +5,7 @@ from sqlalchemy import DateTime, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.domain.chat import ChatMode
+from app.domain.chat import ChatMode, Rating
 from app.domain.locale import Locale
 from app.models.base import Base, str_enum
 
@@ -31,3 +31,5 @@ class ChatQuestion(Base):
     tools: Mapped[list[str]] = mapped_column(JSONB, default=list)
     usage: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     latency_ms: Mapped[int] = mapped_column(Integer)
+    feedback_token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    rating: Mapped[Rating | None] = mapped_column(str_enum(Rating, length=10))

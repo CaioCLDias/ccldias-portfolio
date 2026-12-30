@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_auth_service, get_chat_questions_service
-from app.domain.chat import ChatMode
+from app.domain.chat import ChatMode, Rating
 from app.domain.locale import Locale
 from app.services.chat_questions import AskedQuestion, ChatQuestionsService
 from tests.fakes.auth import EMAIL, PASSWORD, Harness
@@ -24,6 +24,7 @@ ASKED = AskedQuestion(
     decline_reason=None,
     tools=["get_project"],
     latency_ms=1200,
+    rating=Rating.DOWN,
 )
 
 
@@ -59,7 +60,9 @@ def test_lists_the_questions_with_filters(
 ) -> None:
     login(client, auth)
 
-    response = client.get(URL, params={"outcome": "answered", "mode": "interview", "limit": 10})
+    response = client.get(
+        URL, params={"outcome": "answered", "mode": "interview", "rating": "down", "limit": 10}
+    )
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -76,9 +79,16 @@ def test_lists_the_questions_with_filters(
         "decline_reason": None,
         "tools": ["get_project"],
         "latency_ms": 1200,
+        "rating": "down",
     }
     (filters, limit, offset) = history.calls[0]
-    assert (filters.outcome, filters.mode, limit, offset) == ("answered", ChatMode.INTERVIEW, 10, 0)
+    assert (filters.outcome, filters.mode, filters.rating, limit, offset) == (
+        "answered",
+        ChatMode.INTERVIEW,
+        Rating.DOWN,
+        10,
+        0,
+    )
 
 
 def test_rejects_unknown_filters(
@@ -88,3 +98,4 @@ def test_rejects_unknown_filters(
 
     assert client.get(URL, params={"outcome": "nope"}).status_code == 422
     assert client.get(URL, params={"limit": 1000}).status_code == 422
+    assert client.get(URL, params={"rating": "meh"}).status_code == 422

@@ -3,13 +3,18 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { chatQuestionsApi } from '@/api'
-import type { AskedQuestion, ChatMode, QuestionOutcome } from '@/api/types'
+import type { AskedQuestion, ChatMode, ChatRating, QuestionOutcome } from '@/api/types'
 import { CHAT_MODES, PERSONAS } from '@/chat/personas'
 import { useErrorMessage } from '@/composables/useErrorMessage'
 import { useLocale } from '@/composables/useLocale'
 
 const PAGE_SIZE = 50
 const OUTCOMES: QuestionOutcome[] = ['answered', 'declined', 'truncated', 'error', 'aborted']
+const RATINGS: ChatRating[] = ['up', 'down']
+const RATING_STYLES: Record<ChatRating, string> = {
+  up: 'bg-green-900 text-green-100',
+  down: 'bg-red-900 text-red-100',
+}
 const OUTCOME_STYLES: Record<QuestionOutcome, string> = {
   answered: 'bg-green-900 text-green-100',
   declined: 'bg-yellow-900 text-yellow-100',
@@ -24,6 +29,7 @@ const errorMessage = useErrorMessage()
 
 const outcome = ref<QuestionOutcome | ''>('')
 const mode = ref<ChatMode | ''>('')
+const rating = ref<ChatRating | ''>('')
 const items = ref<AskedQuestion[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -41,6 +47,7 @@ async function load(append = false): Promise<void> {
     const page = await chatQuestionsApi.list({
       outcome: outcome.value || undefined,
       mode: mode.value || undefined,
+      rating: rating.value || undefined,
       limit: PAGE_SIZE,
       offset: append ? items.value.length : 0,
     })
@@ -53,7 +60,7 @@ async function load(append = false): Promise<void> {
   }
 }
 
-watch([outcome, mode], () => load())
+watch([outcome, mode, rating], () => load())
 onMounted(() => load())
 </script>
 
@@ -96,6 +103,22 @@ onMounted(() => load())
             :value="value"
           >
             {{ PERSONAS[value].name }}
+          </option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        {{ t('admin.questions.rating') }}
+        <select
+          v-model="rating"
+          class="admin-input py-1"
+        >
+          <option value="">{{ t('admin.questions.all') }}</option>
+          <option
+            v-for="value in RATINGS"
+            :key="value"
+            :value="value"
+          >
+            {{ t(`admin.questions.ratings.${value}`) }}
           </option>
         </select>
       </label>
@@ -144,6 +167,11 @@ onMounted(() => load())
           >
             {{ t(`admin.questions.outcomes.${item.outcome}`) }}<template v-if="item.decline_reason"> · {{ item.decline_reason }}</template>
           </span>
+          <span
+            v-if="item.rating"
+            class="rounded px-2 py-0.5"
+            :class="RATING_STYLES[item.rating]"
+          >{{ t(`admin.questions.ratings.${item.rating}`) }}</span>
           <span>{{ (item.latency_ms / 1000).toFixed(1) }} s</span>
           <span v-if="item.tools.length">{{ item.tools.join(', ') }}</span>
         </div>

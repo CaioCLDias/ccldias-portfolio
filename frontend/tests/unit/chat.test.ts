@@ -6,7 +6,7 @@ import { createChatApi, type ChatApi } from '@/api/chat'
 import { ApiError } from '@/api/errors'
 import { createHttpClient, type HttpClient } from '@/api/http'
 import { readSse } from '@/api/sse'
-import type { ChatRequest, ChatStreamEvent } from '@/api/types'
+import type { ChatRating, ChatRequest, ChatStreamEvent } from '@/api/types'
 import ChatWidget from '@/components/ChatWidget.vue'
 import ChatLauncher from '@/components/chat/ChatLauncher.vue'
 import { useChat } from '@/composables/useChat'
@@ -40,12 +40,14 @@ const done = (overrides: Partial<DoneEvent> = {}): DoneEvent => ({
   finish: 'answered',
   decline_reason: null,
   sources: [],
+  feedback_token: null,
   ...overrides,
 })
 
-/** A ChatApi that replays fixed events, or fails, and records what it was asked. */
-function fakeApi(events: ChatStreamEvent[] = [], error?: Error) {
+/** A ChatApi that replays fixed events, or fails, and records what it was asked and rated. */
+function fakeApi(events: ChatStreamEvent[] = [], error?: Error, rateError?: Error) {
   const requests: ChatRequest[] = []
+  const ratings: [string, ChatRating | null][] = []
   const api: ChatApi = {
     async *ask(request, _lang, signal) {
       requests.push(request)
@@ -56,8 +58,12 @@ function fakeApi(events: ChatStreamEvent[] = [], error?: Error) {
       }
       if (error) throw error
     },
+    async rate(token, rating) {
+      ratings.push([token, rating])
+      if (rateError) throw rateError
+    },
   }
-  return { api, requests }
+  return { api, requests, ratings }
 }
 
 describe('readSse', () => {
@@ -81,7 +87,7 @@ describe('createChatApi', () => {
     const http = httpWith(
       streamOf(
         'event: delta\ndata: {"text":"Olla "}\n\n',
-        'event: done\ndata: {"finish":"answered","decline_reason":null,"sources":[]}\n\n',
+        'event: done\ndata: {"finish":"answered","decline_reason":null,"sources":[],"feedback_token":null}\n\n',
       ),
     )
 
@@ -92,6 +98,16 @@ describe('createChatApi', () => {
       query: { lang: 'en' },
       body: { question: 'Q?', history: [], mode: 'normal' },
       signal: undefined,
+    })
+  })
+
+  it('rates an answer by its feedback token', async () => {
+    const http = httpWith(streamOf())
+
+    await createChatApi(http).rate('tok-1', 'up')
+
+    expect(http.request).toHaveBeenCalledWith('POST', '/chat/feedback', {
+      body: { feedback_token: 'tok-1', rating: 'up' },
     })
   })
 
@@ -212,6 +228,26 @@ describe('useChat', () => {
     expect(chat.busy.value).toBe(false)
   })
 
+  it('rates an answer, takes the rating back and undoes it when the server refuses', async () => {
+    const answered = fakeApi([{ type: 'delta', text: 'A' }, done({ feedback_token: 'tok-1' })])
+    const chat = useChat(answered.api)
+    await chat.ask('Q', EN)
+    const answer = chat.messages.value[1]!
+
+    expect(answer.feedbackToken).toBe('tok-1')
+    await chat.rate(answer, 'up')
+    await chat.rate(answer, 'up')
+    await chat.rate(answer, 'down')
+    expect(answered.ratings).toEqual([['tok-1', 'up'], ['tok-1', null], ['tok-1', 'down']])
+    expect(answer.rating).toBe('down')
+
+    const refused = fakeApi([done({ feedback_token: 'tok-2' })], undefined, new ApiError(404, 'answer_not_found', 'No'))
+    const other = useChat(refused.api)
+    await other.ask('Q', EN)
+    await other.rate(other.messages.value[1]!, 'up')
+    expect(other.messages.value[1]!.rating).toBe(null)
+  })
+
   it('marks a stopped answer and a failed one', async () => {
     const slow = fakeApi([{ type: 'delta', text: 'Par' }, { type: 'delta', text: 'tial' }, done()])
     const chat = useChat(slow.api)
@@ -243,6 +279,33 @@ describe('ChatWidget', () => {
     expect(requests[0]!.question).toBe('Has Caio built anything with LLMs?')
     expect(wrapper.get('[role="log"]').text()).toContain('Yes, Olla Chat [Project: Olla Chat].')
     expect(wrapper.get('a[href="/projects/olla-chat"]').text()).toBe('Olla Chat')
+  })
+
+  it('lets the visitor rate a finished answer', async () => {
+    const { api, ratings } = fakeApi([{ type: 'delta', text: 'Yes.' }, done({ feedback_token: 'tok-9' })])
+    const { wrapper } = mountWithPlugins(ChatWidget, { props: { api } })
+
+    await wrapper.findAll('button').find((b) => b.text().includes('LLMs'))!.trigger('click')
+    await flushPromises()
+    const down = wrapper.get('[data-rating="down"]')
+    expect(down.attributes('aria-label')).toBe('Not helpful')
+    await down.trigger('click')
+    await flushPromises()
+
+    expect(ratings).toEqual([['tok-9', 'down']])
+    expect(down.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[role="log"] [role="status"]').text()).toBe('Thanks! Purrr')
+  })
+
+  it('offers no rating for an answer the server could not finish', async () => {
+    const { api } = fakeApi([], new ApiError(503, 'chat_unavailable', 'Off'))
+    const { wrapper } = mountWithPlugins(ChatWidget, { props: { api } })
+
+    await wrapper.get('textarea').setValue('Hello?')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-rating]').exists()).toBe(false)
   })
 
   it('sends with Enter and shows chat errors in plain words', async () => {

@@ -56,6 +56,12 @@ const en = {
     assistant: 'Assistant',
     writing: 'Writing',
     purring: 'Purrr',
+    feedback: {
+      prompt: 'Did this help?',
+      up: 'Helpful',
+      down: 'Not helpful',
+      thanks: 'Thanks! Purrr',
+    },
     sources: 'Sources',
     stopped: 'Stopped.',
     truncated: 'The answer was cut short.',
@@ -111,6 +117,8 @@ const en = {
       empty: 'No questions match these filters.',
       answer: 'Answer',
       more: 'Load more',
+      rating: 'Rating',
+      ratings: { up: 'Helpful', down: 'Not helpful' },
       outcomes: {
         answered: 'Answered',
         declined: 'Declined',

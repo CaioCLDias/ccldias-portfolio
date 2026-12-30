@@ -58,6 +58,12 @@ const pt: Messages = {
     assistant: 'Assistente',
     writing: 'Escrevendo',
     purring: 'Ron-ron',
+    feedback: {
+      prompt: 'Ajudou?',
+      up: 'Ajudou',
+      down: 'Não ajudou',
+      thanks: 'Valeu! Ron-ron',
+    },
     sources: 'Fontes',
     stopped: 'Interrompido.',
     truncated: 'A resposta foi cortada.',
@@ -113,6 +119,8 @@ const pt: Messages = {
       empty: 'Nenhuma pergunta com esses filtros.',
       answer: 'Resposta',
       more: 'Carregar mais',
+      rating: 'Avaliação',
+      ratings: { up: 'Ajudou', down: 'Não ajudou' },
       outcomes: {
         answered: 'Respondida',
         declined: 'Recusada',
