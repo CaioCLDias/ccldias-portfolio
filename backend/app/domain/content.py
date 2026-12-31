@@ -1,6 +1,8 @@
 from collections.abc import Mapping
 from enum import StrEnum
 
+from app.domain.knowledge import KNOWLEDGE_TEXTS
+
 
 class EntityType(StrEnum):
     PROFILE = "profile"
@@ -9,6 +11,7 @@ class EntityType(StrEnum):
     EDUCATION = "education"
     CERTIFICATION = "certification"
     SKILL = "skill"
+    KNOWLEDGE = "knowledge"
 
 
 class TranslationSource(StrEnum):
@@ -28,5 +31,6 @@ TRANSLATABLE_FIELDS: Mapping[EntityType, tuple[str, ...]] = {
     EntityType.EDUCATION: ("title", "description"),
     EntityType.CERTIFICATION: ("description",),
     EntityType.SKILL: ("category",),
+    EntityType.KNOWLEDGE: KNOWLEDGE_TEXTS,
 }
 """Single source of truth for which text fields of each entity live in the `translation` table."""

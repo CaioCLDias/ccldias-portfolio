@@ -17,7 +17,15 @@ from app.integrations.anthropic_chat import AnthropicChatModel
 from app.integrations.anthropic_translator import AnthropicTranslator
 from app.integrations.images import PillowImageNormalizer
 from app.integrations.object_storage import DisabledObjectStorage, R2ObjectStorage
-from app.models import Certification, Education, Experience, Profile, Skill
+from app.models import (
+    Certification,
+    Education,
+    Experience,
+    KnowledgeDenyTerm,
+    KnowledgeEntry,
+    Profile,
+    Skill,
+)
 from app.repositories.admin import (
     SqlAlchemyAdminSessionRepository,
     SqlAlchemyAdminUserRepository,
@@ -41,6 +49,11 @@ from app.services.chat import ChatDependencies, ChatModel, ChatService, DailyIpH
 from app.services.chat_feedback import ChatFeedbackService
 from app.services.chat_questions import ChatQuestionsService
 from app.services.health import DatabaseProbe, HealthService
+from app.services.knowledge import (
+    DenyListService,
+    KnowledgeDependencies,
+    KnowledgePublishingService,
+)
 from app.services.localization import ContentLocalizer
 from app.services.media import ImageNormalizer, MediaDependencies, MediaService, ObjectStorage
 from app.services.ports import SystemClock
@@ -184,6 +197,37 @@ def get_translation_review_service(session: DbSession) -> TranslationReviewServi
 
 
 TranslationReviewDep = Annotated[TranslationReviewService, Depends(get_translation_review_service)]
+
+
+def _deny_terms(session: Session) -> SqlAlchemyContentRepository[KnowledgeDenyTerm]:
+    return SqlAlchemyContentRepository(session, KnowledgeDenyTerm, KnowledgeDenyTerm.term)
+
+
+def get_knowledge_publishing_service(session: DbSession) -> KnowledgePublishingService:
+    entries = SqlAlchemyContentRepository(
+        session, KnowledgeEntry, KnowledgeEntry.sort_order, KnowledgeEntry.start_date.desc()
+    )
+    return KnowledgePublishingService(
+        KnowledgeDependencies(
+            entries=entries,
+            translations=SqlAlchemyTranslationRepository(session),
+            deny_terms=_deny_terms(session),
+            audit=SqlAlchemyAuditTrail(session),
+            transaction=session,
+        )
+    )
+
+
+KnowledgePublishingDep = Annotated[
+    KnowledgePublishingService, Depends(get_knowledge_publishing_service)
+]
+
+
+def get_deny_list_service(session: DbSession) -> DenyListService:
+    return DenyListService(_deny_terms(session), SqlAlchemyAuditTrail(session), session)
+
+
+DenyListDep = Annotated[DenyListService, Depends(get_deny_list_service)]
 
 
 @lru_cache

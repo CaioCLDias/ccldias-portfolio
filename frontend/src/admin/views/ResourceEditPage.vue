@@ -8,6 +8,7 @@ import { useErrorMessage } from '@/composables/useErrorMessage'
 import { SUPPORTED_LOCALES } from '@/i18n/locale'
 
 import FieldInput from '../components/FieldInput.vue'
+import KnowledgePublication from '../components/KnowledgePublication.vue'
 import TranslationStatus from '../components/TranslationStatus.vue'
 import { useContentEditor } from '../composables/useContentEditor'
 import { invalidFields, translationFor } from '../editor'
@@ -20,6 +21,7 @@ const errorMessage = useErrorMessage()
 const editor = useContentEditor(props.resource, props.id)
 const { item, state, loading, saving, error, isNew } = editor
 const saved = ref(false)
+const revision = ref(0)
 
 const fieldErrors = computed(() =>
   error.value instanceof ApiError ? invalidFields(error.value.details) : new Map<string, string>(),
@@ -30,6 +32,7 @@ async function submit(): Promise<void> {
   const wasNew = isNew.value
   if (!(await editor.save())) return
   saved.value = true
+  revision.value += 1
   if (wasNew && item.value) {
     await router.replace({ name: 'admin-edit', params: { resource: props.resource.path, id: item.value.id } })
   }
@@ -151,5 +154,11 @@ onMounted(editor.load)
         {{ saving ? t('admin.editor.saving') : t('admin.editor.save') }}
       </button>
     </form>
+    <KnowledgePublication
+      v-if="resource.publication && item"
+      class="mt-8"
+      :entry-id="item.id"
+      :revision="revision"
+    />
   </section>
 </template>

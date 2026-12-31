@@ -9,7 +9,16 @@ from fastapi import APIRouter, Depends, status
 from app.api.admin_auth import CurrentAdmin, MutatingAdmin
 from app.api.deps import AdminContentDepsDep, DbSession
 from app.domain.content import EntityType
-from app.models import Base, Certification, Education, Experience, Profile, Project, Skill
+from app.models import (
+    Base,
+    Certification,
+    Education,
+    Experience,
+    KnowledgeEntry,
+    Profile,
+    Project,
+    Skill,
+)
 from app.repositories.content import ContentStore, SqlAlchemyContentRepository
 from app.schemas.admin_content import (
     CertificationFields,
@@ -18,6 +27,7 @@ from app.schemas.admin_content import (
     EducationFields,
     EntityFields,
     ExperienceFields,
+    KnowledgeFields,
     ProfileFields,
     ProjectFields,
     SkillFields,
@@ -72,6 +82,13 @@ RESOURCES: tuple[ContentResource, ...] = (
     ),
     ContentResource(
         "skills", EntityType.SKILL, Skill, SkillFields, lambda: (Skill.sort_order, Skill.name)
+    ),
+    ContentResource(
+        "knowledge",
+        EntityType.KNOWLEDGE,
+        KnowledgeEntry,
+        KnowledgeFields,
+        lambda: (KnowledgeEntry.sort_order, KnowledgeEntry.start_date.desc()),
     ),
 )
 

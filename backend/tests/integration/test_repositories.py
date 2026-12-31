@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.domain.chat import ChatMode, DeclineReason, Rating, TokenUsage
 from app.domain.content import EntityType, ProjectKind, TranslationSource
+from app.domain.knowledge import KnowledgeKind, KnowledgeStatus
 from app.domain.locale import Locale
-from app.models import AdminSession, AdminUser, AuditLog, ChatQuestion, Experience
+from app.models import AdminSession, AdminUser, AuditLog, ChatQuestion, Experience, KnowledgeEntry
 from app.repositories.admin import (
     SqlAlchemyAdminSessionRepository,
     SqlAlchemyAdminUserRepository,
@@ -19,6 +20,7 @@ from app.repositories.chat import (
 )
 from app.repositories.content import (
     DuplicateContentError,
+    MissingReferenceError,
     SqlAlchemyContentRepository,
     SqlAlchemyProjectRepository,
 )
@@ -225,3 +227,47 @@ def test_answers_are_rated_by_token_and_filtered_by_rating(db: Session) -> None:
 
     page = SqlAlchemyQuestionHistory(db).page(QuestionFilter(rating=Rating.DOWN), 10, 0)
     assert [(q.question, q.rating) for q in page.items] == [("Rated?", Rating.DOWN)]
+
+
+def test_knowledge_entries_keep_their_experience_and_translations(db: Session) -> None:
+    experiences = SqlAlchemyContentRepository(db, Experience, Experience.sort_order)
+    experiences.add(factories.experience(id=None, company="Acme", start_date=date(2024, 1, 1)))
+    [experience] = experiences.list_all()
+    entries = SqlAlchemyContentRepository(db, KnowledgeEntry, KnowledgeEntry.sort_order)
+    entries.add(
+        KnowledgeEntry(
+            slug="graceful-deploys",
+            kind=KnowledgeKind.PROBLEM_SOLVED,
+            start_date=date(2026, 4, 1),
+            technologies=["Kubernetes"],
+            techniques=["graceful-shutdown"],
+            experience_id=experience.id,
+        )
+    )
+    [entry] = entries.list_all()
+    SqlAlchemyTranslationStore(db).upsert(
+        EntityType.KNOWLEDGE, entry.id, Locale.PT, {"title": "Deploy"}, TranslationSource.HUMAN
+    )
+
+    assert entry.status is KnowledgeStatus.DRAFT
+    assert entry.techniques == ["graceful-shutdown"]
+    assert [
+        t.value for t in SqlAlchemyTranslationStore(db).for_entity(EntityType.KNOWLEDGE, entry.id)
+    ] == ["Deploy"]
+    experiences.delete(experience)
+    db.refresh(entry)
+    assert entry.experience_id is None
+
+
+def test_a_missing_reference_is_a_domain_error(db: Session) -> None:
+    entries = SqlAlchemyContentRepository(db, KnowledgeEntry, KnowledgeEntry.sort_order)
+
+    with pytest.raises(MissingReferenceError):
+        entries.add(
+            KnowledgeEntry(
+                slug="orphan",
+                kind=KnowledgeKind.LESSON,
+                start_date=date(2026, 1, 1),
+                experience_id=999_999,
+            )
+        )

@@ -2,13 +2,27 @@
  * The admin screens are generated from this table, mirroring the backend's field schemas and
  * TRANSLATABLE_FIELDS. Adding a content type means adding an entry here, not a new page.
  */
-export type FieldKind = 'text' | 'email' | 'url' | 'date' | 'number' | 'boolean' | 'select' | 'list' | 'image'
+export type FieldKind =
+  | 'text'
+  | 'email'
+  | 'url'
+  | 'date'
+  | 'number'
+  | 'boolean'
+  | 'select'
+  | 'list'
+  | 'image'
+  | 'reference'
 
 export interface FieldDef {
   name: string
   kind: FieldKind
   required?: boolean
   options?: readonly string[]
+  /** i18n prefix for the labels of a select's options. */
+  optionLabels?: string
+  /** For a reference: the resource whose items can be picked (stored as the item's id). */
+  source?: string
 }
 
 export interface TextFieldDef {
@@ -22,6 +36,8 @@ export interface ResourceDef {
   texts: readonly TextFieldDef[]
   /** Field or text names used to label an item in lists, in order of preference. */
   label: readonly string[]
+  /** Items are published through the publication gate (status, findings, publish button). */
+  publication?: boolean
 }
 
 const sortOrder: FieldDef = { name: 'sort_order', kind: 'number' }
@@ -68,7 +84,13 @@ export const RESOURCES: readonly ResourceDef[] = [
     fields: [
       { name: 'name', kind: 'text', required: true },
       { name: 'slug', kind: 'text', required: true },
-      { name: 'kind', kind: 'select', required: true, options: ['personal', 'work'] },
+      {
+        name: 'kind',
+        kind: 'select',
+        required: true,
+        options: ['personal', 'work'],
+        optionLabels: 'projects.kind',
+      },
       { name: 'url', kind: 'url' },
       { name: 'repository_url', kind: 'url' },
       { name: 'image_url', kind: 'image' },
@@ -108,6 +130,36 @@ export const RESOURCES: readonly ResourceDef[] = [
     fields: [{ name: 'name', kind: 'text', required: true }, sortOrder],
     texts: [{ name: 'category', multiline: false }],
     label: ['name'],
+  },
+  {
+    path: 'knowledge',
+    fields: [
+      { name: 'slug', kind: 'text', required: true },
+      {
+        name: 'kind',
+        kind: 'select',
+        required: true,
+        options: ['case_study', 'problem_solved', 'decision', 'lesson'],
+        optionLabels: 'admin.knowledge.kinds',
+      },
+      ...period,
+      { name: 'technologies', kind: 'list' },
+      { name: 'techniques', kind: 'list' },
+      { name: 'experience_id', kind: 'reference', source: 'experiences' },
+      sortOrder,
+    ],
+    texts: [
+      { name: 'title', multiline: false },
+      { name: 'setting', multiline: false },
+      { name: 'role', multiline: false },
+      { name: 'context', multiline: true },
+      { name: 'problem', multiline: true },
+      { name: 'approach', multiline: true },
+      { name: 'result', multiline: true },
+      { name: 'lesson', multiline: true },
+    ],
+    label: ['title', 'slug'],
+    publication: true,
   },
 ]
 
