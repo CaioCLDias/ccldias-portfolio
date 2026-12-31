@@ -16,6 +16,10 @@ class AuditAction(StrEnum):
     CONTENT_UPDATED = "content_updated"
     CONTENT_DELETED = "content_deleted"
     TRANSLATION_REVIEWED = "translation_reviewed"
+    KNOWLEDGE_PUBLISHED = "knowledge_published"
+    KNOWLEDGE_UNPUBLISHED = "knowledge_unpublished"
+    DENY_TERM_ADDED = "deny_term_added"
+    DENY_TERM_REMOVED = "deny_term_removed"
 
 
 class InvalidEmailError(BusinessRuleViolationError):

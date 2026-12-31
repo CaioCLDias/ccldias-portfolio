@@ -51,6 +51,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/admin/views/ChatQuestionsPage.vue'),
       },
       {
+        path: 'deny-terms',
+        name: 'admin-deny-terms',
+        component: () => import('@/admin/views/DenyTermsPage.vue'),
+      },
+      {
         path: ':resource',
         name: 'admin-list',
         component: () => import('@/admin/views/ResourceListPage.vue'),

@@ -159,3 +159,46 @@ def test_review_translation(client: TestClient, backend: Backend, csrf: dict[str
     assert response.status_code == 200
     assert response.json()["reviewed"] is True
     assert client.post("/api/v1/admin/translations/99/review", headers=csrf).status_code == 404
+
+
+KNOWLEDGE = {
+    "fields": {
+        "slug": "graceful-deploys",
+        "kind": "problem_solved",
+        "start_date": "2026-04-01",
+        "technologies": ["Kubernetes"],
+        "techniques": ["graceful-shutdown"],
+    },
+    "locale": "pt",
+    "texts": {"title": "Como fazer deploy sem derrubar requisições?", "problem": "Pods paravam."},
+}
+
+
+def test_create_knowledge_entry_without_a_status(
+    client: TestClient, backend: Backend, csrf: dict[str, str]
+) -> None:
+    response = client.post("/api/v1/admin/knowledge", json=KNOWLEDGE, headers=csrf)
+
+    assert response.status_code == 201
+    assert response.json()["fields"]["techniques"] == ["graceful-shutdown"]
+    assert "status" not in response.json()["fields"]
+    assert {t["field"] for t in response.json()["translations"]} == {"title", "problem"}
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"status": "published"},
+        {"techniques": ["Graceful Shutdown"]},
+        {"kind": "rumour"},
+        {"experience_id": 0},
+    ],
+)
+def test_knowledge_fields_are_validated(
+    client: TestClient, backend: Backend, csrf: dict[str, str], fields: dict[str, object]
+) -> None:
+    body = {**KNOWLEDGE, "fields": {**KNOWLEDGE["fields"], **fields}}  # type: ignore[dict-item]
+
+    response = client.post("/api/v1/admin/knowledge", json=body, headers=csrf)
+
+    assert response.status_code == 422

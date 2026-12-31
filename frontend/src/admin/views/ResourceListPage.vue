@@ -2,8 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { adminApi } from '@/api'
-import type { ContentItem } from '@/api/types'
+import { adminApi, knowledgeApi } from '@/api'
+import type { ContentItem, PublicationReview } from '@/api/types'
 import { useErrorMessage } from '@/composables/useErrorMessage'
 import { useLocale } from '@/composables/useLocale'
 
@@ -16,6 +16,7 @@ const { locale } = useLocale()
 const errorMessage = useErrorMessage()
 
 const items = ref<ContentItem[]>([])
+const reviews = ref(new Map<number, PublicationReview>())
 const loading = ref(true)
 const error = ref('')
 
@@ -23,7 +24,12 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    items.value = await adminApi.list(props.resource.path)
+    const [loaded, published] = await Promise.all([
+      adminApi.list(props.resource.path),
+      props.resource.publication ? knowledgeApi.reviews() : Promise.resolve([]),
+    ])
+    items.value = loaded
+    reviews.value = new Map(published.map((review) => [review.entry_id, review]))
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -40,6 +46,13 @@ async function remove(item: ContentItem): Promise<void> {
   } catch (cause) {
     error.value = errorMessage(cause)
   }
+}
+
+function publicationState(item: ContentItem): 'visible' | 'hidden' | 'draft' | undefined {
+  const review = reviews.value.get(item.id)
+  if (!review) return undefined
+  if (review.visible) return 'visible'
+  return review.status === 'published' ? 'hidden' : 'draft'
 }
 
 onMounted(load)
@@ -93,6 +106,15 @@ onMounted(load)
           >
             {{ itemLabel(resource, item, locale) }}
           </RouterLink>
+          <span
+            v-if="publicationState(item)"
+            class="ml-2 rounded px-2 py-0.5 text-xs font-semibold"
+            :class="{
+              'bg-green-300 text-black': publicationState(item) === 'visible',
+              'bg-red-300 text-black': publicationState(item) === 'hidden',
+              'bg-gray-700 text-gray-100': publicationState(item) === 'draft',
+            }"
+          >{{ t(`admin.knowledge.states.${publicationState(item)}`) }}</span>
           <span
             v-if="pendingReviews(item)"
             class="ml-2 rounded bg-yellow-300 px-2 py-0.5 text-xs font-semibold text-black"

@@ -7,12 +7,14 @@ from typing import Annotated, Any, Self
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
 from app.domain.content import ProjectKind, TranslationSource
+from app.domain.knowledge import TECHNIQUE_PATTERN, KnowledgeKind
 from app.domain.locale import Locale
 
 WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://\S+$", max_length=500)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Technology = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 SortOrder = Annotated[int, Field(ge=0, le=10_000)]
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80)]
 TextValue = Annotated[str, StringConstraints(max_length=20_000)]
 
 
@@ -54,7 +56,7 @@ class ExperienceFields(DateRangeFields):
 
 
 class ProjectFields(EntityFields):
-    slug: Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80)]
+    slug: Slug
     name: Name
     kind: ProjectKind
     url: WebUrl | None = None
@@ -105,3 +107,17 @@ class ContentOut[F: EntityFields](BaseModel):
     id: int
     fields: F
     translations: list[TranslationOut]
+
+
+Technique = Annotated[str, StringConstraints(pattern=TECHNIQUE_PATTERN, max_length=50)]
+
+
+class KnowledgeFields(DateRangeFields):
+    """Publication status is not a field: it changes only through publish and unpublish."""
+
+    slug: Slug
+    kind: KnowledgeKind
+    technologies: list[Technology] = Field(default_factory=list, max_length=30)
+    techniques: list[Technique] = Field(default_factory=list, max_length=15)
+    experience_id: int | None = Field(default=None, ge=1)
+    sort_order: SortOrder = 0

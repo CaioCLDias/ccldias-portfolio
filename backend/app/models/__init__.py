@@ -3,7 +3,16 @@
 from app.models.admin import AdminSession, AdminUser, AuditLog
 from app.models.base import Base
 from app.models.chat import ChatQuestion
-from app.models.content import Certification, Education, Experience, Profile, Project, Skill
+from app.models.content import (
+    Certification,
+    Education,
+    Experience,
+    KnowledgeDenyTerm,
+    KnowledgeEntry,
+    Profile,
+    Project,
+    Skill,
+)
 from app.models.media import Media
 from app.models.translation import Translation
 
@@ -16,6 +25,8 @@ __all__ = [
     "Certification",
     "Education",
     "Experience",
+    "KnowledgeDenyTerm",
+    "KnowledgeEntry",
     "Media",
     "Profile",
     "Project",

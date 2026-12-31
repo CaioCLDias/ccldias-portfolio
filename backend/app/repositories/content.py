@@ -5,13 +5,21 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError
+from app.core.errors import BusinessRuleViolationError, ConflictError
 from app.models import Base, Project
 
 
 class DuplicateContentError(ConflictError):
     code = "duplicate_content"
     default_message = "Another item already uses one of these unique values."
+
+
+class MissingReferenceError(BusinessRuleViolationError):
+    code = "missing_reference"
+    default_message = "The item refers to another item that does not exist."
+
+
+FOREIGN_KEY_VIOLATION = "23503"
 
 
 class ContentReader[T](Protocol):
@@ -59,6 +67,8 @@ class SqlAlchemyContentRepository[M: Base]:
             self._session.flush()
         except IntegrityError as exc:
             self._session.rollback()
+            if getattr(exc.orig, "sqlstate", None) == FOREIGN_KEY_VIOLATION:
+                raise MissingReferenceError() from exc
             raise DuplicateContentError() from exc
 
 

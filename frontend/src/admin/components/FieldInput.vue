@@ -7,6 +7,7 @@ import type { FieldValue } from '@/api/types'
 import type { FieldDef } from '../resources'
 
 import ImagePicker from './ImagePicker.vue'
+import ReferencePicker from './ReferencePicker.vue'
 
 const props = defineProps<{ field: FieldDef; id: string; error?: string }>()
 const model = defineModel<FieldValue>({ required: true })
@@ -29,6 +30,10 @@ const describedBy = computed(() => (props.error ? `${props.id}-error` : undefine
 const imageUrl = computed({
   get: () => (typeof model.value === 'string' ? model.value : null),
   set: (value: string | null) => (model.value = value),
+})
+const referenceId = computed({
+  get: () => (typeof model.value === 'number' ? model.value : null),
+  set: (value: number | null) => (model.value = value),
 })
 </script>
 
@@ -69,7 +74,7 @@ const imageUrl = computed({
           :key="option"
           :value="option"
         >
-          {{ t(`projects.kind.${option}`) }}
+          {{ field.optionLabels ? t(`${field.optionLabels}.${option}`) : option }}
         </option>
       </select>
       <template v-else-if="field.kind === 'list'">
@@ -91,6 +96,13 @@ const imageUrl = computed({
         v-else-if="field.kind === 'image'"
         :id="id"
         v-model="imageUrl"
+        :described-by="describedBy"
+      />
+      <ReferencePicker
+        v-else-if="field.kind === 'reference' && field.source"
+        :id="id"
+        v-model="referenceId"
+        :source="field.source"
         :described-by="describedBy"
       />
       <input

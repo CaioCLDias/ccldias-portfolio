@@ -68,6 +68,15 @@ async function logout(): Promise<void> {
               {{ t('admin.questions.title') }}
             </RouterLink>
           </li>
+          <li>
+            <RouterLink
+              :to="{ name: 'admin-deny-terms' }"
+              class="block rounded px-3 py-2 hover:bg-white/10"
+              active-class="bg-blue-600 hover:bg-blue-600"
+            >
+              {{ t('admin.denyTerms.title') }}
+            </RouterLink>
+          </li>
         </ul>
       </nav>
       <main class="min-w-0 flex-1">

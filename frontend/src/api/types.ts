@@ -174,3 +174,30 @@ export interface QuestionPage {
   items: AskedQuestion[]
   total: number
 }
+
+export type KnowledgeStatus = 'draft' | 'published'
+export type FindingReason = 'denied_term' | 'secret' | 'placeholder' | 'missing'
+
+export interface Finding {
+  field: string
+  reason: FindingReason
+  locale: Locale | null
+  match: string | null
+}
+
+export interface PublicationReview {
+  entry_id: number
+  status: KnowledgeStatus
+  /** Published and passing the gate right now: what visitors and the cats can see. */
+  visible: boolean
+  findings: Finding[]
+}
+
+export interface DenyTerm {
+  id: number
+  term: string
+  match_case: boolean
+  note: string | null
+}
+
+export type DenyTermWrite = Omit<DenyTerm, 'id'>
