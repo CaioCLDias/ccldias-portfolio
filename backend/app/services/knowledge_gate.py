@@ -52,11 +52,22 @@ class _TermMatcher:
         return self._pattern.search(haystack) is not None
 
 
+class DenyTermScanner:
+    """Finds deny-list terms in free text: whole words, ignoring case and accents unless a term
+    asks for an exact case."""
+
+    def __init__(self, terms: Iterable[DenyTerm]) -> None:
+        self._matchers = [_TermMatcher(t) for t in terms if t.term.strip()]
+
+    def find(self, text: str) -> list[str]:
+        return [matcher.term for matcher in self._matchers if matcher.found_in(text)]
+
+
 class PublicationGate:
     """Checks a draft against the deny list, secret patterns, placeholders and missing texts."""
 
     def __init__(self, deny_terms: Iterable[DenyTerm], locales: Sequence[Locale]) -> None:
-        self._matchers = [_TermMatcher(t) for t in deny_terms if t.term.strip()]
+        self._scanner = DenyTermScanner(deny_terms)
         self._locales = tuple(locales)
 
     def check(self, draft: KnowledgeDraft) -> list[Finding]:
@@ -83,9 +94,8 @@ class PublicationGate:
                 yield Finding(name, FindingReason.MISSING, locale)
 
     def _scan(self, name: str, value: str, locale: Locale | None) -> Iterator[Finding]:
-        for matcher in self._matchers:
-            if matcher.found_in(value):
-                yield Finding(name, FindingReason.DENIED_TERM, locale, matcher.term)
+        for term in self._scanner.find(value):
+            yield Finding(name, FindingReason.DENIED_TERM, locale, term)
         for kind, pattern in SECRET_PATTERNS:
             if pattern.search(value):
                 yield Finding(name, FindingReason.SECRET, locale, kind)

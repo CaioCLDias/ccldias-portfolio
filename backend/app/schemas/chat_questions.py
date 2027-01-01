@@ -21,6 +21,7 @@ class AskedQuestionOut(BaseModel):
     tools: Sequence[str]
     latency_ms: int
     rating: Rating | None
+    flagged: bool
 
 
 class QuestionPageOut(BaseModel):

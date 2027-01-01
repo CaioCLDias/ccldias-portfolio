@@ -55,7 +55,8 @@ async function scrollToEnd(): Promise<void> {
   log.value?.scrollTo?.({ top: log.value.scrollHeight })
 }
 
-function sourceLink(source: ChatSource): RouteLocationRaw {
+function sourceLink(source: ChatSource): RouteLocationRaw | undefined {
+  if (source.kind === 'case') return undefined
   if (source.kind === 'project') return { name: 'project', params: { slug: source.ref } }
   if (source.kind === 'resume') return { name: 'resume' }
   return { name: 'about' }
@@ -153,11 +154,13 @@ defineExpose({ focus })
                 class="ml-2 inline"
               >
                 <RouterLink
-                  :to="sourceLink(source)"
+                  v-if="sourceLink(source)"
+                  :to="sourceLink(source)!"
                   class="link"
                 >
                   {{ source.label }}
                 </RouterLink>
+                <span v-else>{{ source.label }}</span>
               </li>
             </ul>
           </div>

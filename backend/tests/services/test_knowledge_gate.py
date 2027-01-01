@@ -2,7 +2,7 @@ import pytest
 
 from app.domain.knowledge import DenyTerm, Finding, FindingReason, KnowledgeDraft
 from app.domain.locale import Locale
-from app.services.knowledge_gate import PublicationGate
+from app.services.knowledge_gate import DenyTermScanner, PublicationGate
 
 COMPLETE = {
     "title": "How to keep a slow dependency from stopping the whole API?",
@@ -123,3 +123,11 @@ def test_placeholders_block_publication(text: str) -> None:
 
 def test_blank_deny_terms_are_ignored() -> None:
     assert gate(DenyTerm("  ")).check(draft()) == []
+
+
+def test_the_scanner_finds_whole_terms_in_free_text() -> None:
+    scanner = DenyTermScanner([DenyTerm("Integração Bancária"), DenyTerm("PIM", match_case=True)])
+
+    assert scanner.find("Built on the INTEGRACAO BANCARIA, with pim.") == ["Integração Bancária"]
+    assert scanner.find("The PIM service.") == ["PIM"]
+    assert scanner.find("Nothing here.") == []

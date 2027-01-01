@@ -135,7 +135,7 @@ export interface ChatRequest {
 }
 
 export interface ChatSource {
-  kind: 'project' | 'experience' | 'resume'
+  kind: 'project' | 'experience' | 'resume' | 'case'
   label: string
   ref: string
 }
@@ -168,6 +168,7 @@ export interface AskedQuestion {
   tools: string[]
   latency_ms: number
   rating: ChatRating | null
+  flagged: boolean
 }
 
 export interface QuestionPage {

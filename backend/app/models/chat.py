@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, false, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,3 +33,5 @@ class ChatQuestion(Base):
     latency_ms: Mapped[int] = mapped_column(Integer)
     feedback_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     rating: Mapped[Rating | None] = mapped_column(str_enum(Rating, length=10))
+    flagged: Mapped[bool] = mapped_column(Boolean, server_default=false(), index=True)
+    """The answer contained a deny-list term: Caio reviews it the same day."""

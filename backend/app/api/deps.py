@@ -54,6 +54,7 @@ from app.services.knowledge import (
     KnowledgeDependencies,
     KnowledgePublishingService,
 )
+from app.services.knowledge_cases import PublishedCases
 from app.services.localization import ContentLocalizer
 from app.services.media import ImageNormalizer, MediaDependencies, MediaService, ObjectStorage
 from app.services.ports import SystemClock
@@ -255,10 +256,18 @@ def get_ip_hasher() -> DailyIpHasher:
     return DailyIpHasher()
 
 
+def get_published_cases(session: DbSession, publishing: KnowledgePublishingDep) -> PublishedCases:
+    experiences = SqlAlchemyContentRepository(session, Experience, Experience.id)
+    localizer = ContentLocalizer(SqlAlchemyTranslationRepository(session))
+    return PublishedCases(publishing, experiences, localizer)
+
+
 def get_chat_service(
     content: PublicContentDep,
     settings: SettingsDep,
     model: Annotated[ChatModel | None, Depends(get_chat_model)],
+    cases: Annotated[PublishedCases, Depends(get_published_cases)],
+    deny_list: DenyListDep,
 ) -> ChatService:
     deps = ChatDependencies(
         model=model,
@@ -267,6 +276,8 @@ def get_chat_service(
         ip_hasher=get_ip_hasher(),
         clock=SystemClock(),
         site_url=settings.site_url,
+        cases=cases,
+        deny_list=deny_list,
     )
     return ChatService(deps)
 

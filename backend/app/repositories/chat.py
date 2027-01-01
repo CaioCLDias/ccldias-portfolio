@@ -33,6 +33,7 @@ class SqlAlchemyQuestionLog:
                     tools=list(entry.tools),
                     usage=asdict(entry.usage),
                     latency_ms=entry.latency_ms,
+                    flagged=entry.flagged,
                 )
             )
             session.commit()
@@ -84,6 +85,8 @@ def _conditions(filters: QuestionFilter) -> list[ColumnElement[bool]]:
         conditions.append(ChatQuestion.mode == filters.mode)
     if filters.rating is not None:
         conditions.append(ChatQuestion.rating == filters.rating)
+    if filters.flagged is not None:
+        conditions.append(ChatQuestion.flagged.is_(filters.flagged))
     return conditions
 
 
@@ -100,4 +103,5 @@ def _asked(row: ChatQuestion) -> AskedQuestion:
         tools=list(row.tools),
         latency_ms=row.latency_ms,
         rating=row.rating,
+        flagged=row.flagged,
     )

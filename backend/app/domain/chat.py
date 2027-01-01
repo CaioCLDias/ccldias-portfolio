@@ -47,6 +47,7 @@ class SourceKind(StrEnum):
     PROJECT = "project"
     EXPERIENCE = "experience"
     RESUME = "resume"
+    CASE = "case"
 
 
 @dataclass(frozen=True, slots=True)

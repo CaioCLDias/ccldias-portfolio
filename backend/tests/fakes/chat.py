@@ -12,8 +12,9 @@ from app.domain.chat import (
     ToolUsed,
 )
 from app.domain.content import ProjectKind
+from app.domain.knowledge import DenyTerm, KnowledgeKind
 from app.domain.locale import Locale
-from app.schemas.content import ExperienceOut, ProfileOut, ProjectOut, ResumeOut
+from app.schemas.content import CaseOut, ExperienceOut, ProfileOut, ProjectOut, ResumeOut
 from app.services.chat import (
     ChatDependencies,
     ChatModel,
@@ -144,6 +145,42 @@ class StaticResume:
         return self.by_locale.get(locale) or resume(locale)
 
 
+def case(slug: str = "graceful-deploys", place: str | None = None) -> CaseOut:
+    return CaseOut(
+        slug=slug,
+        kind=KnowledgeKind.PROBLEM_SOLVED,
+        title="How to deploy without dropping requests?",
+        setting="a payments API on Kubernetes",
+        place=place,
+        start_date=date(2026, 4, 1),
+        end_date=None,
+        role="Implemented the shutdown handling and tuned the probes.",
+        context="Rolling deploys several times a day.",
+        problem="Pods were killed while still serving requests.",
+        approach="Handled the termination signal and drained before stopping.",
+        result="Deploys stopped dropping in-flight requests.",
+        lesson="Readiness and liveness answer different questions.",
+        technologies=["Kubernetes", "PHP-FPM", "Nginx"],
+        techniques=["graceful-shutdown", "connection-draining"],
+    )
+
+
+@dataclass
+class StaticCases:
+    items: list[CaseOut] = field(default_factory=list)
+
+    def cases(self, locale: Locale) -> list[CaseOut]:
+        return list(self.items)
+
+
+@dataclass
+class StaticDenyList:
+    items: list[DenyTerm] = field(default_factory=list)
+
+    def terms(self) -> list[DenyTerm]:
+        return list(self.items)
+
+
 class FixedClock:
     def now(self) -> datetime:
         return NOW
@@ -156,6 +193,8 @@ def chat_service(
     model: ChatModel | None,
     log: MemoryQuestionLog | None = None,
     content: StaticResume | None = None,
+    cases: Sequence[CaseOut] = (),
+    deny_terms: Sequence[DenyTerm] = (),
 ) -> ChatService:
     return ChatService(
         ChatDependencies(
@@ -166,6 +205,8 @@ def chat_service(
             clock=FixedClock(),
             site_url="https://ccldias.example",
             new_token=lambda: FEEDBACK_TOKEN,
+            cases=StaticCases(list(cases)),
+            deny_list=StaticDenyList(list(deny_terms)),
         )
     )
 
