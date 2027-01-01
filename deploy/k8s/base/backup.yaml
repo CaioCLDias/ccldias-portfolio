@@ -35,10 +35,19 @@ spec:
                 - sh
                 - -ec
                 - |
+                  # A new pod's network policy takes a moment to apply; until then
+                  # connections to postgres are refused.
+                  tries=0
+                  until pg_isready -q -h postgres -U portfolio -d portfolio -t 2; do
+                    tries=$((tries + 1))
+                    [ "$tries" -ge 30 ] && { echo "postgres not reachable" >&2; exit 1; }
+                    sleep 2
+                  done
                   file="/backups/portfolio-$(date +%Y-%m-%d-%H%M).dump"
                   pg_dump -h postgres -U portfolio -d portfolio -Fc -f "$file.partial"
                   mv "$file.partial" "$file"
                   find /backups -name 'portfolio-*.dump' -mtime +7 -delete
+                  find /backups -name 'portfolio-*.dump.partial' -mmin +60 -delete
                   ls -lh /backups
               env:
                 - name: PGPASSWORD
