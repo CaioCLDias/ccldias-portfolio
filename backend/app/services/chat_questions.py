@@ -16,6 +16,7 @@ class QuestionFilter:
     outcome: QuestionOutcome | None = None
     mode: ChatMode | None = None
     rating: Rating | None = None
+    flagged: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class AskedQuestion:
     tools: Sequence[str]
     latency_ms: int
     rating: Rating | None
+    flagged: bool = False
 
 
 @dataclass(frozen=True, slots=True)

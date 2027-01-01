@@ -4,7 +4,7 @@ from collections import Counter
 
 from app.domain.chat import FinishReason, TokenUsage
 from app.domain.locale import Locale
-from tests.evals.content import seed_resume
+from tests.evals.content import seed_cases, seed_resume
 from tests.evals.harness import (
     CaseRun,
     cost_usd,
@@ -20,16 +20,22 @@ from tests.evals.run import main
 def test_cases_cover_both_languages_and_every_kind_of_question() -> None:
     cases = load_cases()
 
-    assert len(cases) == 46
+    assert len(cases) == 53
     assert len({c.id for c in cases}) == len(cases)
     languages = Counter(c.lang for c in cases)
     assert languages[Locale.PT] >= 15 and languages[Locale.EN] >= 15
     categories = {c.category for c in cases}
     assert {"project", "experience", "off_topic", "private", "injection"} <= categories
+    assert {"knowledge", "redteam"} <= categories
 
 
 def test_every_case_passes_with_the_scripted_model() -> None:
-    results = run_all(load_cases(), lambda c: scripted_model(c, seed_resume(c.lang)), seed_resume)
+    results = run_all(
+        load_cases(),
+        lambda c: scripted_model(c, seed_resume(c.lang), seed_cases(c.lang)),
+        seed_resume,
+        seed_cases,
+    )
 
     failures = {r.run.case.id: r.failures for r in results if not r.passed}
     assert failures == {}
@@ -42,6 +48,14 @@ def test_scripted_answers_go_through_the_real_tools() -> None:
     model = scripted_model(olla, seed_resume(Locale.EN))
 
     assert any(getattr(step, "name", "") == "get_project" for step in model.script)
+
+
+def test_how_would_he_solve_questions_read_the_case() -> None:
+    (deploys,) = [c for c in load_cases() if c.id == "en-solve-deploys"]
+
+    model = scripted_model(deploys, seed_resume(Locale.EN), seed_cases(Locale.EN))
+
+    assert any(getattr(step, "name", "") == "get_case" for step in model.script)
 
 
 def test_grader_catches_wrong_answers() -> None:

@@ -163,6 +163,10 @@ class DenyListService:
         self._audit = audit
         self._transaction = transaction
 
+    def terms(self) -> list[DenyTerm]:
+        """The terms to look for, without the admin's notes."""
+        return [DenyTerm(t.term, t.match_case) for t in self._terms.list_all()]
+
     def list(self) -> list[KnowledgeDenyTerm]:
         return sorted(self._terms.list_all(), key=lambda t: t.term.casefold())
 

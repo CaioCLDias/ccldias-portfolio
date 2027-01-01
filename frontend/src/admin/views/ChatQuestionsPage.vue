@@ -30,6 +30,7 @@ const errorMessage = useErrorMessage()
 const outcome = ref<QuestionOutcome | ''>('')
 const mode = ref<ChatMode | ''>('')
 const rating = ref<ChatRating | ''>('')
+const flaggedOnly = ref(false)
 const items = ref<AskedQuestion[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -48,6 +49,7 @@ async function load(append = false): Promise<void> {
       outcome: outcome.value || undefined,
       mode: mode.value || undefined,
       rating: rating.value || undefined,
+      flagged: flaggedOnly.value || undefined,
       limit: PAGE_SIZE,
       offset: append ? items.value.length : 0,
     })
@@ -60,7 +62,7 @@ async function load(append = false): Promise<void> {
   }
 }
 
-watch([outcome, mode, rating], () => load())
+watch([outcome, mode, rating, flaggedOnly], () => load())
 onMounted(() => load())
 </script>
 
@@ -122,6 +124,13 @@ onMounted(() => load())
           </option>
         </select>
       </label>
+      <label class="flex items-center gap-2 pb-1">
+        <input
+          v-model="flaggedOnly"
+          type="checkbox"
+        >
+        {{ t('admin.questions.flaggedOnly') }}
+      </label>
       <span
         v-if="!loading || items.length"
         class="pb-1 text-gray-400"
@@ -167,6 +176,11 @@ onMounted(() => load())
           >
             {{ t(`admin.questions.outcomes.${item.outcome}`) }}<template v-if="item.decline_reason"> · {{ item.decline_reason }}</template>
           </span>
+          <span
+            v-if="item.flagged"
+            class="rounded bg-red-700 px-2 py-0.5 font-semibold text-white"
+            :title="t('admin.questions.flaggedHint')"
+          >{{ t('admin.questions.flagged') }}</span>
           <span
             v-if="item.rating"
             class="rounded px-2 py-0.5"

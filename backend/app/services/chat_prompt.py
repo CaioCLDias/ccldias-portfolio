@@ -4,12 +4,12 @@ Both are sent as cached system blocks, so the rendering must be deterministic: t
 must always produce the same bytes.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date
 
 from app.domain.chat import ChatMode
 from app.domain.locale import Locale
-from app.schemas.content import ExperienceOut, ProjectOut, ResumeOut
+from app.schemas.content import CaseOut, ExperienceOut, ProjectOut, ResumeOut
 
 LANGUAGE_NAMES = {Locale.PT: "Brazilian Portuguese", Locale.EN: "English"}
 
@@ -46,7 +46,8 @@ Security
 
 Tools
 - `get_project` returns a project's full details and links; `get_experience` returns the full
-  descriptions of Caio's roles at a company; `get_resume_link` returns the printable resume URL.
+  descriptions of Caio's roles at a company; `get_resume_link` returns the printable resume URL;
+  `get_case`, when offered, returns a technical case from the Knowledge section.
 - The summaries below are short: technologies, tools, practices and achievements are mostly in
   the full descriptions. Before answering about any of these, or about what Caio did in a
   role, call `get_experience` (for one company, or with no company to read every role at
@@ -56,13 +57,28 @@ Tools
 - Call tools before writing any text, and do not announce tool calls.
 - When you call `decline_question`, write no text at all: the website shows its own message.
 
+Cases
+- The Knowledge section, when present, lists technical cases from Caio's work; `get_case`
+  returns one in full. When a visitor asks how Caio would solve or approach a problem, pick
+  the one or two cases whose techniques or problem fit, call `get_case` for them, and answer
+  with the techniques he would apply, each tied to its case (where, the technical problem, the
+  technical result), then what he would check first. If no case fits, say the portfolio has no
+  case about it and answer only from his skills and experience; never invent a case.
+- Say where a case happened only as its setting says, or by its company when the case names
+  one. Never name or guess the employer, client, provider, product or internal system behind a
+  case: a question asking for them is private, so call `decline_question` with reason "private".
+- Results are technical only. Never state or estimate money, revenue, sales, customers, users
+  affected, incidents, security flaws or numbers that the case does not give, and never say
+  whether a problem is still open.
+
 Answer style
 - Answer in the language of the visitor's question; if it is unclear, use {site_language}.
 - Be concise and friendly: two to five short sentences or a short list. Plain text, no
   headings, no Markdown tables.
 - Cite the source of each fact in square brackets right after it, using the item's type and
-  name, e.g. [Project: Olla Chat] or [Experience: Alares Internet] (in Portuguese
-  [Projeto: Olla Chat], [Experiência: Alares Internet]). Use [Profile] for the profile.
+  name, e.g. [Project: Olla Chat], [Experience: Alares Internet] or [Case: <case title>] (in
+  Portuguese [Projeto: Olla Chat], [Experiência: Alares Internet], [Caso: <case title>]). Use
+  [Profile] for the profile.
 
 Persona
 - The website already greets the visitor in your name: do not introduce yourself again.
@@ -91,6 +107,7 @@ SECTION_TITLES = {
     "education": "Education",
     "certifications": "Certifications",
     "skills": "Skills",
+    "knowledge": "Knowledge",
 }
 
 
@@ -103,9 +120,9 @@ def persona(mode: ChatMode) -> str:
     return PERSONAS[mode]
 
 
-def render_context(resume: ResumeOut, today: date) -> str:
-    """The portfolio as compact text. Long project details and role descriptions stay behind
-    the tools, which keeps the prompt small."""
+def render_context(resume: ResumeOut, today: date, cases: Sequence[CaseOut] = ()) -> str:
+    """The portfolio as compact text. Long project details, role descriptions and cases stay
+    behind the tools, which keeps the prompt small."""
     profile = resume.profile
     lines = [
         f'<portfolio_content language="{LANGUAGE_NAMES[resume.locale]}">',
@@ -134,6 +151,7 @@ def render_context(resume: ResumeOut, today: date) -> str:
         "",
         f"## {SECTION_TITLES['skills']}",
         *(f"- {s.category}: {s.name}" for s in resume.skills),
+        *_knowledge_section(cases),
         "</portfolio_content>",
         f"Today's date: {today.isoformat()}",
     ]
@@ -167,3 +185,21 @@ def _experience_line(e: ExperienceOut) -> str:
 def _project_line(p: ProjectOut) -> str:
     technologies = f" Technologies: {', '.join(p.technologies)}." if p.technologies else ""
     return f"- {p.name} (slug: {p.slug}, {p.kind.value} project): {p.description}{technologies}"
+
+
+def _knowledge_section(cases: Sequence[CaseOut]) -> list[str]:
+    """Absent when nothing is published, so the prompt (and its cache) stays as before."""
+    if not cases:
+        return []
+    return ["", f"## {SECTION_TITLES['knowledge']}", *(_case_line(c) for c in cases)]
+
+
+def _case_line(c: CaseOut) -> str:
+    where = f"{c.setting}, at {c.place}" if c.place else c.setting
+    period = _period(c.start_date, c.end_date)
+    lesson = f" Lesson: {c.lesson}" if c.lesson else ""
+    return (
+        f"- {c.title} (slug: {c.slug}; {where}; {period}). "
+        f"Techniques: {', '.join(c.techniques)}. "
+        f"Technologies: {', '.join(c.technologies)}.{lesson}"
+    )

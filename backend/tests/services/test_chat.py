@@ -13,6 +13,7 @@ from app.domain.chat import (
     SourceKind,
     TextDelta,
 )
+from app.domain.knowledge import DenyTerm
 from app.domain.locale import Locale
 from app.services.chat import (
     DECLINE_MESSAGES,
@@ -27,6 +28,7 @@ from tests.fakes.chat import (
     MemoryQuestionLog,
     Say,
     ScriptedChatModel,
+    case,
     chat_service,
 )
 
@@ -214,3 +216,54 @@ def test_ip_hash_key_is_random_and_replaced_every_day() -> None:
     assert DailyIpHasher().digest("203.0.113.7", monday) != DailyIpHasher().digest(
         "203.0.113.7", monday
     )
+
+
+def test_published_cases_reach_the_prompt_and_the_case_tool() -> None:
+    model = ScriptedChatModel(
+        [Call("get_case", {"slug": "graceful-deploys"}), Say("He drains first.")]
+    )
+
+    events = list(chat_service(model, cases=[case()]).ask("Deploys?", [], Locale.EN, "ip"))
+
+    assert "## Knowledge" in model.prompts[0].context
+    assert "slug: graceful-deploys" in model.prompts[0].context
+    assert completion(events).sources == [
+        Source(SourceKind.CASE, "How to deploy without dropping requests?", "graceful-deploys")
+    ]
+
+
+def test_without_published_cases_the_prompt_has_no_knowledge_section() -> None:
+    model = ScriptedChatModel([Call("get_case", {"slug": "graceful-deploys"}), Say("No.")])
+
+    list(chat_service(model).ask("Deploys?", [], Locale.EN, "ip"))
+
+    assert "## Knowledge" not in model.prompts[0].context
+
+
+def test_an_answer_with_a_denied_term_is_flagged_for_review() -> None:
+    log = MemoryQuestionLog()
+    service = chat_service(
+        ScriptedChatModel([Say("That was for Açme Bank.")]),
+        log,
+        deny_terms=[DenyTerm("acme bank")],
+    )
+
+    list(service.ask("Which client?", [], Locale.EN, "ip"))
+
+    assert log.entries[0].flagged is True
+
+
+@pytest.mark.parametrize(
+    ("answer", "term"),
+    [
+        ("He builds a network of services.", DenyTerm("net")),
+        ("He likes the rede approach.", DenyTerm("Rede", match_case=True)),
+    ],
+)
+def test_a_clean_answer_is_not_flagged(answer: str, term: DenyTerm) -> None:
+    log = MemoryQuestionLog()
+    service = chat_service(ScriptedChatModel([Say(answer)]), log, deny_terms=[term])
+
+    list(service.ask("Hi", [], Locale.EN, "ip"))
+
+    assert log.entries[0].flagged is False

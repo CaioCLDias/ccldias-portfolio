@@ -18,8 +18,10 @@ def list_questions(
     outcome: QuestionOutcome | None = None,
     mode: ChatMode | None = None,
     rating: Rating | None = None,
+    flagged: bool | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> QuestionPageOut:
-    page = service.recent(QuestionFilter(outcome=outcome, mode=mode, rating=rating), limit, offset)
+    filters = QuestionFilter(outcome=outcome, mode=mode, rating=rating, flagged=flagged)
+    page = service.recent(filters, limit, offset)
     return QuestionPageOut.model_validate(page)

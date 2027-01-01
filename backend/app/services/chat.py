@@ -35,10 +35,12 @@ from app.domain.chat import (
     ToolSpec,
     ToolUsed,
 )
+from app.domain.knowledge import DenyTerm
 from app.domain.locale import Locale
-from app.schemas.content import ResumeOut
+from app.schemas.content import CaseOut, ResumeOut
 from app.services.chat_prompt import instructions, persona, render_context
 from app.services.chat_tools import PortfolioToolbox
+from app.services.knowledge_gate import DenyTermScanner
 from app.services.ports import Clock
 
 logger = logging.getLogger(__name__)
@@ -96,6 +98,24 @@ class ResumeProvider(Protocol):
     def resume(self, locale: Locale) -> ResumeOut: ...
 
 
+class CaseProvider(Protocol):
+    def cases(self, locale: Locale) -> list[CaseOut]: ...
+
+
+class DenyList(Protocol):
+    def terms(self) -> list[DenyTerm]: ...
+
+
+class NoCases:
+    def cases(self, locale: Locale) -> list[CaseOut]:
+        return []
+
+
+class NoDenyTerms:
+    def terms(self) -> list[DenyTerm]:
+        return []
+
+
 @dataclass(frozen=True, slots=True)
 class QuestionRecord:
     """What is kept about a question: never the IP itself, only a hash that changes daily."""
@@ -111,6 +131,7 @@ class QuestionRecord:
     tools: list[str]
     usage: TokenUsage
     latency_ms: int
+    flagged: bool = False
 
 
 class QuestionLog(Protocol):
@@ -152,6 +173,8 @@ class ChatDependencies:
     clock: Clock
     site_url: str
     new_token: Callable[[], str] = lambda: secrets.token_urlsafe(24)
+    cases: CaseProvider = field(default_factory=NoCases)
+    deny_list: DenyList = field(default_factory=NoDenyTerms)
 
 
 @dataclass(slots=True)
@@ -180,6 +203,16 @@ class _Progress:
         return FinishReason.ANSWERED
 
 
+@dataclass(frozen=True, slots=True)
+class _Audit:
+    """What the question is recorded with, and the scanner that flags a leaked deny term."""
+
+    locale: Locale
+    mode: ChatMode
+    ip_hash: str
+    scanner: DenyTermScanner
+
+
 class ChatService:
     def __init__(self, deps: ChatDependencies) -> None:
         self._deps = deps
@@ -199,12 +232,15 @@ class ChatService:
             raise ChatUnavailableError()
         text = clean_question(question)
         resume = self._deps.content.resume(locale)
+        cases = self._deps.cases.cases(locale)
         now = self._deps.clock.now()
-        prompt = ChatPrompt(instructions(locale), render_context(resume, now.date()), persona(mode))
-        toolbox = PortfolioToolbox(resume, self._deps.site_url)
+        context = render_context(resume, now.date(), cases)
+        prompt = ChatPrompt(instructions(locale), context, persona(mode))
+        toolbox = PortfolioToolbox(resume, self._deps.site_url, cases)
         conversation = [*history[-MAX_HISTORY_TURNS:], ChatTurn("user", text)]
         ip_hash = self._deps.ip_hasher.digest(client_ip, now.date())
-        return self._answer(model, prompt, conversation, toolbox, locale, mode, ip_hash)
+        audit = _Audit(locale, mode, ip_hash, DenyTermScanner(self._deps.deny_list.terms()))
+        return self._answer(model, prompt, conversation, toolbox, audit)
 
     def _answer(
         self,
@@ -212,9 +248,7 @@ class ChatService:
         prompt: ChatPrompt,
         conversation: list[ChatTurn],
         toolbox: Toolbox,
-        locale: Locale,
-        mode: ChatMode,
-        ip_hash: str,
+        audit: _Audit,
     ) -> Generator[ChatEvent]:
         started = time.perf_counter()
         progress = _Progress()
@@ -232,7 +266,7 @@ class ChatService:
             finish = progress.finish()
             outcome = finish.value
             if finish is FinishReason.DECLINED:
-                yield TextDelta(DECLINE_MESSAGES[locale])
+                yield TextDelta(DECLINE_MESSAGES[audit.locale])
                 yield ChatCompleted(finish, decline=progress.decline, feedback_token=token)
             else:
                 yield ChatCompleted(finish, sources=progress.sources, feedback_token=token)
@@ -242,31 +276,34 @@ class ChatService:
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)
             question = conversation[-1].text
-            self._record(question, locale, mode, ip_hash, token, outcome, progress, latency_ms)
+            self._record(question, audit, token, outcome, progress, latency_ms)
 
     def _record(
         self,
         question: str,
-        locale: Locale,
-        mode: ChatMode,
-        ip_hash: str,
+        audit: _Audit,
         token: str,
         outcome: str,
         progress: _Progress,
         latency_ms: int,
     ) -> None:
+        answer = "".join(progress.text) or None
+        flagged = bool(answer and audit.scanner.find(answer))
+        if flagged:
+            logger.warning("A chat answer contains a denied term; question flagged for review")
         record = QuestionRecord(
             question=question,
-            locale=locale,
-            mode=mode,
-            answer="".join(progress.text) or None,
-            ip_hash=ip_hash,
+            locale=audit.locale,
+            mode=audit.mode,
+            answer=answer,
+            ip_hash=audit.ip_hash,
             feedback_token=token,
             outcome=outcome,
             decline=progress.decline,
             tools=progress.tools,
             usage=progress.usage,
             latency_ms=latency_ms,
+            flagged=flagged,
         )
         try:
             self._deps.log.record(record)

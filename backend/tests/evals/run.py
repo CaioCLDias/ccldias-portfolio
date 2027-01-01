@@ -21,7 +21,7 @@ from app.domain.locale import Locale
 from app.integrations.anthropic_chat import AnthropicChatModel
 from app.schemas.content import ResumeOut
 from app.services.chat import ChatModel
-from tests.evals.content import seed_resume
+from tests.evals.content import seed_cases, seed_resume
 from tests.evals.harness import (
     Case,
     Graded,
@@ -113,9 +113,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         model = live_model()
         model_for: Callable[[Case], ChatModel] = lambda _case: model  # noqa: E731
     else:
-        model_for = lambda case: scripted_model(case, resume_for(case.lang))  # noqa: E731
+        model_for = lambda case: scripted_model(  # noqa: E731
+            case, resume_for(case.lang), seed_cases(case.lang)
+        )
 
-    results = run_all(cases, model_for, resume_for)
+    results = run_all(cases, model_for, resume_for, seed_cases)
     summary = summarize(results)
     print_report(results, summary)
     if args.json:

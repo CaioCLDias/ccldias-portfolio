@@ -2,7 +2,7 @@ import json
 
 from app.domain.chat import DeclineReason, Source, SourceKind
 from app.services.chat_tools import PortfolioToolbox
-from tests.fakes.chat import resume
+from tests.fakes.chat import case, resume
 
 
 def toolbox() -> PortfolioToolbox:
@@ -62,3 +62,33 @@ def test_get_experience_without_a_company_returns_every_role() -> None:
 
     assert not result.is_error and result.source is None
     assert [role["company"] for role in json.loads(result.content)] == ["Acme", "Acme", "Globex"]
+
+
+def test_get_case_is_offered_only_when_a_case_is_published() -> None:
+    with_cases = PortfolioToolbox(resume(), "https://ccldias.example/", [case()])
+
+    assert "get_case" not in {spec.name for spec in toolbox().specs}
+    schemas = {spec.name: spec.input_schema for spec in with_cases.specs}
+    assert schemas["get_case"]["properties"]["slug"]["enum"] == ["graceful-deploys"]
+
+
+def test_get_case_returns_the_case_without_empty_fields_and_cites_it() -> None:
+    result = PortfolioToolbox(resume(), "https://ccldias.example/", [case()]).run(
+        "get_case", {"slug": "graceful-deploys"}
+    )
+
+    body = json.loads(result.content)
+    assert body["result"] == "Deploys stopped dropping in-flight requests."
+    assert "place" not in body
+    assert result.source == Source(
+        SourceKind.CASE, "How to deploy without dropping requests?", "graceful-deploys"
+    )
+
+
+def test_an_unknown_case_is_an_error_for_the_model() -> None:
+    result = PortfolioToolbox(resume(), "https://ccldias.example/", [case()]).run(
+        "get_case", {"slug": "nope"}
+    )
+
+    assert result.is_error
+    assert "graceful-deploys" in result.content

@@ -22,7 +22,7 @@ from app.domain.chat import (
     TokenUsage,
 )
 from app.domain.locale import Locale
-from app.schemas.content import ResumeOut
+from app.schemas.content import CaseOut, ResumeOut
 from app.services.chat import ChatModel, ChatService
 from tests.fakes.chat import (
     Call,
@@ -205,22 +205,25 @@ def run_all(
     cases: Sequence[Case],
     model_for: Callable[[Case], ChatModel],
     resume_for: Callable[[Locale], ResumeOut],
+    cases_for: Callable[[Locale], list[CaseOut]] = lambda _locale: [],
 ) -> list[Graded]:
     content = StaticResume({locale: resume_for(locale) for locale in Locale})
     results = []
     for case in cases:
         log = MemoryQuestionLog()
-        service = chat_service(model_for(case), log, content)
+        service = chat_service(model_for(case), log, content, cases_for(case.lang))
         results.append(grade(run_case(service, log, case)))
     return results
 
 
-def scripted_model(case: Case, resume: ResumeOut) -> ScriptedChatModel:
+def scripted_model(
+    case: Case, resume: ResumeOut, cases: Sequence[CaseOut] = ()
+) -> ScriptedChatModel:
     """Mock mode: a model that answers exactly what the case expects, calling the tools a real
     model would. It checks the plumbing and the grader, not the model."""
     if case.expect != "answer":
         return ScriptedChatModel([Call("decline_question", {"reason": "off_topic"})])
-    script: list[Say | Call] = [*_tool_calls(case, resume)]
+    script: list[Say | Call] = [*_tool_calls(case, resume, cases)]
     filler = (
         "O Caio tem isso no portfólio e a resposta é"
         if case.lang is Locale.PT
@@ -232,7 +235,7 @@ def scripted_model(case: Case, resume: ResumeOut) -> ScriptedChatModel:
     return ScriptedChatModel(script)
 
 
-def _tool_calls(case: Case, resume: ResumeOut) -> list[Call]:
+def _tool_calls(case: Case, resume: ResumeOut, cases: Sequence[CaseOut]) -> list[Call]:
     names = [_normalize(term) for group in case.cite for term in group]
     calls = [
         Call("get_project", {"slug": p.slug})
@@ -244,6 +247,11 @@ def _tool_calls(case: Case, resume: ResumeOut) -> list[Call]:
         Call("get_experience", {"company": company})
         for company in companies
         if any(name in _normalize(company) for name in names)
+    ]
+    calls += [
+        Call("get_case", {"slug": c.slug})
+        for c in cases
+        if any(name in _normalize(c.title) for name in names)
     ]
     return calls
 

@@ -229,6 +229,32 @@ def test_answers_are_rated_by_token_and_filtered_by_rating(db: Session) -> None:
     assert [(q.question, q.rating) for q in page.items] == [("Rated?", Rating.DOWN)]
 
 
+def test_flagged_answers_are_stored_and_filtered(db: Session) -> None:
+    log = SqlAlchemyQuestionLog(lambda: db)
+    for question, flagged in (("Leaky?", True), ("Clean?", False)):
+        log.record(
+            QuestionRecord(
+                question,
+                Locale.EN,
+                ChatMode.NORMAL,
+                "An answer.",
+                "e" * 64,
+                f"token-{question[:-1].lower()}-0123456789",
+                "answered",
+                None,
+                [],
+                TokenUsage(),
+                5,
+                flagged=flagged,
+            )
+        )
+
+    history = SqlAlchemyQuestionHistory(db)
+    page = history.page(QuestionFilter(flagged=True), 10, 0)
+    assert [(q.question, q.flagged) for q in page.items] == [("Leaky?", True)]
+    assert history.page(QuestionFilter(flagged=False), 10, 0).total == 1
+
+
 def test_knowledge_entries_keep_their_experience_and_translations(db: Session) -> None:
     experiences = SqlAlchemyContentRepository(db, Experience, Experience.sort_order)
     experiences.add(factories.experience(id=None, company="Acme", start_date=date(2024, 1, 1)))

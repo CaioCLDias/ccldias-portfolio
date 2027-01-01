@@ -25,6 +25,7 @@ ASKED = AskedQuestion(
     tools=["get_project"],
     latency_ms=1200,
     rating=Rating.DOWN,
+    flagged=True,
 )
 
 
@@ -61,7 +62,14 @@ def test_lists_the_questions_with_filters(
     login(client, auth)
 
     response = client.get(
-        URL, params={"outcome": "answered", "mode": "interview", "rating": "down", "limit": 10}
+        URL,
+        params={
+            "outcome": "answered",
+            "mode": "interview",
+            "rating": "down",
+            "flagged": "true",
+            "limit": 10,
+        },
     )
 
     assert response.status_code == 200
@@ -80,12 +88,14 @@ def test_lists_the_questions_with_filters(
         "tools": ["get_project"],
         "latency_ms": 1200,
         "rating": "down",
+        "flagged": True,
     }
     (filters, limit, offset) = history.calls[0]
-    assert (filters.outcome, filters.mode, filters.rating, limit, offset) == (
+    assert (filters.outcome, filters.mode, filters.rating, filters.flagged, limit, offset) == (
         "answered",
         ChatMode.INTERVIEW,
         Rating.DOWN,
+        True,
         10,
         0,
     )
@@ -99,3 +109,4 @@ def test_rejects_unknown_filters(
     assert client.get(URL, params={"outcome": "nope"}).status_code == 422
     assert client.get(URL, params={"limit": 1000}).status_code == 422
     assert client.get(URL, params={"rating": "meh"}).status_code == 422
+    assert client.get(URL, params={"flagged": "maybe"}).status_code == 422

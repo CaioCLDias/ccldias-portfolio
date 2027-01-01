@@ -4,7 +4,7 @@ import pytest
 
 from app.domain.accounts import AuditAction
 from app.domain.content import EntityType
-from app.domain.knowledge import FindingReason, KnowledgeKind, KnowledgeStatus
+from app.domain.knowledge import DenyTerm, FindingReason, KnowledgeKind, KnowledgeStatus
 from app.domain.locale import Locale
 from app.models import KnowledgeDenyTerm, KnowledgeEntry
 from app.repositories.content import DuplicateContentError
@@ -18,8 +18,11 @@ from app.services.knowledge import (
     KnowledgeNotFoundError,
     KnowledgePublishingService,
 )
+from app.services.knowledge_cases import PublishedCases
+from app.services.localization import ContentLocalizer
+from tests.fakes import factories
 from tests.fakes.admin import FakeAuditTrail, FakeTransaction
-from tests.fakes.content import FakeContentStore, FakeTranslationReader
+from tests.fakes.content import FakeContentReader, FakeContentStore, FakeTranslationReader
 
 ADMIN = AdminPrincipal(user_id=1, email="a@b.c", session_id=1, csrf_token_hash="x")
 NOW = datetime(2026, 12, 31, 12, tzinfo=UTC)
@@ -168,3 +171,38 @@ def test_removing_a_deny_term(h: Harness) -> None:
     assert h.audit.actions[-1] == AuditAction.DENY_TERM_REMOVED
     with pytest.raises(DenyTermNotFoundError):
         h.deny_list.remove(term.id, ADMIN)
+
+
+def published_cases(h: Harness) -> PublishedCases:
+    experiences = FakeContentReader([factories.experience(id=4, company="Acme")])
+    return PublishedCases(h.service, experiences, ContentLocalizer(h.translations))
+
+
+def test_published_cases_are_localized_and_generic_unless_linked(h: Harness) -> None:
+    generic = h.entry()
+    linked = h.entry()
+    linked.experience_id = 4
+    h.entry()  # a draft
+    for entry in (generic, linked):
+        h.service.publish(entry.id, ADMIN)
+
+    cases = published_cases(h).cases(Locale.EN)
+
+    assert [(c.slug, c.place) for c in cases] == [(generic.slug, None), (linked.slug, "Acme")]
+    assert cases[0].title == TEXTS["title"]
+    assert cases[0].setting == "a delivery platform"
+    assert cases[0].techniques == ["graceful-shutdown"]
+
+
+def test_a_case_hidden_by_a_new_term_leaves_the_published_cases(h: Harness) -> None:
+    entry = h.entry(setting="the Acme platform")
+    h.service.publish(entry.id, ADMIN)
+    h.deny_list.add("Acme", False, None, ADMIN)
+
+    assert published_cases(h).cases(Locale.EN) == []
+
+
+def test_the_chat_reads_deny_terms_without_notes(h: Harness) -> None:
+    h.deny_list.add("Acme", True, "a client", ADMIN)
+
+    assert h.deny_list.terms() == [DenyTerm("Acme", match_case=True)]

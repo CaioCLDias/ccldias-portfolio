@@ -154,6 +154,9 @@ const pt: Messages = {
       more: 'Carregar mais',
       rating: 'Avaliação',
       ratings: { up: 'Ajudou', down: 'Não ajudou' },
+      flagged: 'Termo proibido',
+      flaggedOnly: 'Só respostas com termo proibido',
+      flaggedHint: 'A resposta contém um termo da lista proibida. Confira o que ela disse.',
       outcomes: {
         answered: 'Respondida',
         declined: 'Recusada',

@@ -3,6 +3,7 @@ from datetime import date
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.content import ProjectKind
+from app.domain.knowledge import KnowledgeKind
 from app.domain.locale import Locale
 
 
@@ -77,3 +78,24 @@ class ResumeOut(PublicModel):
     education: list[EducationOut]
     certifications: list[CertificationOut]
     skills: list[SkillOut]
+
+
+class CaseOut(PublicModel):
+    """A published knowledge case. `place` is the company only when Caio linked the case to a
+    role; otherwise the generic `setting` is all a visitor learns about where it happened."""
+
+    slug: str
+    kind: KnowledgeKind
+    title: str
+    setting: str
+    place: str | None
+    start_date: date
+    end_date: date | None
+    role: str
+    context: str
+    problem: str
+    approach: str
+    result: str
+    lesson: str
+    technologies: list[str]
+    techniques: list[str]

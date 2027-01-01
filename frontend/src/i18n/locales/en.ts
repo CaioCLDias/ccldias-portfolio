@@ -152,6 +152,9 @@ const en = {
       more: 'Load more',
       rating: 'Rating',
       ratings: { up: 'Helpful', down: 'Not helpful' },
+      flagged: 'Denied term',
+      flaggedOnly: 'Only answers with a denied term',
+      flaggedHint: 'The answer contains a term from the deny list. Check what it said.',
       outcomes: {
         answered: 'Answered',
         declined: 'Declined',

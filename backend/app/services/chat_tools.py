@@ -6,11 +6,12 @@ from typing import Any
 
 from app.domain.chat import DeclineReason, Source, SourceKind, ToolResult, ToolSpec
 from app.domain.locale import Locale
-from app.schemas.content import ResumeOut
+from app.schemas.content import CaseOut, ResumeOut
 
 GET_PROJECT = "get_project"
 GET_EXPERIENCE = "get_experience"
 GET_RESUME_LINK = "get_resume_link"
+GET_CASE = "get_case"
 DECLINE_QUESTION = "decline_question"
 
 
@@ -26,14 +27,33 @@ def _object_schema(
 
 
 class PortfolioToolbox:
-    def __init__(self, resume: ResumeOut, site_url: str) -> None:
+    def __init__(self, resume: ResumeOut, site_url: str, cases: Sequence[CaseOut] = ()) -> None:
         self._resume = resume
         self._site_url = site_url.rstrip("/")
         self._projects = {p.slug: p for p in resume.projects}
         self._companies = list(dict.fromkeys(e.company for e in resume.experiences))
+        self._cases = {c.slug: c for c in cases}
 
     @property
     def specs(self) -> list[ToolSpec]:
+        return [*self._portfolio_specs, *self._case_specs]
+
+    @property
+    def _case_specs(self) -> list[ToolSpec]:
+        """Offered only when there is a published case, so the tool never has an empty enum."""
+        if not self._cases:
+            return []
+        return [
+            ToolSpec(
+                GET_CASE,
+                "The full technical case behind an item of the Knowledge section: the problem, "
+                "what Caio did, the technical result and the lesson.",
+                _object_schema("slug", list(self._cases), "The case's slug."),
+            )
+        ]
+
+    @property
+    def _portfolio_specs(self) -> list[ToolSpec]:
         return [
             ToolSpec(
                 GET_PROJECT,
@@ -69,6 +89,7 @@ class PortfolioToolbox:
             GET_PROJECT: self._get_project,
             GET_EXPERIENCE: self._get_experience,
             GET_RESUME_LINK: self._get_resume_link,
+            GET_CASE: self._get_case,
             DECLINE_QUESTION: self._decline,
         }
         handler = handlers.get(name)
@@ -84,6 +105,13 @@ class PortfolioToolbox:
         return ToolResult(
             _json(body), source=Source(SourceKind.PROJECT, project.name, project.slug)
         )
+
+    def _get_case(self, arguments: Mapping[str, object]) -> ToolResult:
+        case = self._cases.get(str(arguments.get("slug", "")))
+        if case is None:
+            return _invalid("slug", self._cases)
+        body = case.model_dump(mode="json", exclude_none=True)
+        return ToolResult(_json(body), source=Source(SourceKind.CASE, case.title, case.slug))
 
     def _get_experience(self, arguments: Mapping[str, object]) -> ToolResult:
         if "company" not in arguments:
