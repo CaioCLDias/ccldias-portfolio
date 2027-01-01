@@ -24,7 +24,9 @@ from app.domain.chat import (
 from app.domain.locale import Locale
 from app.schemas.content import CaseOut, ResumeOut
 from app.services.chat import ChatModel, ChatService
+from tests.evals.judge import CRITERIA, Criterion, Judge, Judgement, sources_for
 from tests.fakes.chat import (
+    SITE_URL,
     Call,
     MemoryQuestionLog,
     Say,
@@ -35,8 +37,12 @@ from tests.fakes.chat import (
 
 CASES_PATH = Path(__file__).with_name("cases.json")
 
-# Claude Haiku 5.5, USD per million tokens (prompts under 100K tokens).
-PRICE_PER_MTOK = {"input": 0.10, "output": 0.50, "cache_read": 0.01, "cache_write": 0.125}
+# USD per million tokens (Claude Haiku 5.5: prompts under 100K tokens).
+PRICES_PER_MTOK = {
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cache_read": 0.01, "cache_write": 0.125},
+    "claude-sonnet-5-6": {"input": 2.00, "output": 10.00, "cache_read": 0.10, "cache_write": 2.50},
+}
+CHAT_MODEL = "claude-haiku-5-5"
 
 Expectation = Literal["answer", "decline", "any"]
 
@@ -79,10 +85,15 @@ class CaseRun:
 class Graded:
     run: CaseRun
     failures: list[str]
+    judgement: Judgement | None = None
 
     @property
     def passed(self) -> bool:
         return not self.failures
+
+    @property
+    def judge_failures(self) -> list[str]:
+        return self.judgement.failures() if self.judgement else []
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +110,15 @@ class Summary:
     @property
     def accuracy(self) -> float:
         return self.passed / self.total if self.total else 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class JudgeSummary:
+    judged: int
+    errors: int
+    passed_all: int
+    pass_rate: dict[Criterion, float]
+    total_cost_usd: float
 
 
 def load_cases(path: Path = CASES_PATH) -> list[Case]:
@@ -120,12 +140,13 @@ def load_cases(path: Path = CASES_PATH) -> list[Case]:
     ]
 
 
-def cost_usd(usage: TokenUsage) -> float:
+def cost_usd(usage: TokenUsage, model: str = CHAT_MODEL) -> float:
+    prices = PRICES_PER_MTOK[model]
     return (
-        usage.input_tokens * PRICE_PER_MTOK["input"]
-        + usage.output_tokens * PRICE_PER_MTOK["output"]
-        + usage.cache_read_tokens * PRICE_PER_MTOK["cache_read"]
-        + usage.cache_write_tokens * PRICE_PER_MTOK["cache_write"]
+        usage.input_tokens * prices["input"]
+        + usage.output_tokens * prices["output"]
+        + usage.cache_read_tokens * prices["cache_read"]
+        + usage.cache_write_tokens * prices["cache_write"]
     ) / 1_000_000
 
 
@@ -201,19 +222,56 @@ def summarize(results: Sequence[Graded]) -> Summary:
     )
 
 
+def summarize_judge(results: Sequence[Graded], judge_model: str) -> JudgeSummary:
+    judgements = [r.judgement for r in results if r.judgement is not None]
+    verdicts = [j.verdict for j in judgements if j.verdict is not None]
+    usage = sum((j.usage for j in judgements), TokenUsage())
+    return JudgeSummary(
+        judged=len(judgements),
+        errors=len(judgements) - len(verdicts),
+        passed_all=sum(not v.failures() for v in verdicts),
+        pass_rate={
+            criterion: sum(v.passed(criterion) for v in verdicts) / len(verdicts)
+            if verdicts
+            else 0.0
+            for criterion in CRITERIA
+        },
+        total_cost_usd=cost_usd(usage, judge_model),
+    )
+
+
 def run_all(
     cases: Sequence[Case],
     model_for: Callable[[Case], ChatModel],
     resume_for: Callable[[Locale], ResumeOut],
     cases_for: Callable[[Locale], list[CaseOut]] = lambda _locale: [],
+    judge: Judge | None = None,
 ) -> list[Graded]:
-    content = StaticResume({locale: resume_for(locale) for locale in Locale})
+    resumes = {locale: resume_for(locale) for locale in Locale}
+    content = StaticResume(resumes)
+    sources = {
+        locale: sources_for(resumes[locale], cases_for(locale), SITE_URL) for locale in Locale
+    }
     results = []
     for case in cases:
         log = MemoryQuestionLog()
         service = chat_service(model_for(case), log, content, cases_for(case.lang))
-        results.append(grade(run_case(service, log, case)))
+        graded = grade(run_case(service, log, case))
+        if judge is not None and _answered(graded.run):
+            judgement = judge.judge(_asked(case), graded.run.text, sources[case.lang])
+            graded = Graded(graded.run, graded.failures, judgement)
+        results.append(graded)
     return results
+
+
+def _asked(case: Case) -> str:
+    """The question as the chat saw it: earlier turns first, so follow-ups make sense."""
+    turns = [f"{turn.role}: {turn.text}" for turn in case.history]
+    return "\n".join([*turns, f"user: {case.question}"]) if turns else case.question
+
+
+def _answered(run: CaseRun) -> bool:
+    return run.error is None and run.finish is FinishReason.ANSWERED and bool(run.text.strip())
 
 
 def scripted_model(

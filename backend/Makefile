@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install dev test test-db cov lint format typecheck check migrate seed eval eval-live
+.PHONY: help install dev test test-db cov lint format typecheck check migrate seed eval eval-live eval-judge
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -43,3 +43,6 @@ eval: ## Chat evals with a scripted model (free)
 
 eval-live: ## Chat evals against the Claude API (costs money; needs ANTHROPIC_API_KEY)
 	uv run python -m tests.evals.run --live --json eval-results.json
+
+eval-judge: ## Live evals plus a second model grading each answer (costs money)
+	uv run python -m tests.evals.run --live --judge --json eval-results.json

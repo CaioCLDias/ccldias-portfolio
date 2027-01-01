@@ -65,3 +65,7 @@ def test_instructions_keep_cases_generic_and_technical() -> None:
 
     assert "Never name or guess the employer, client, provider" in rules
     assert "Results are technical only" in rules
+
+
+def test_instructions_cite_cases_by_title_not_slug() -> None:
+    assert "never by slug" in instructions(Locale.EN)
