@@ -3,6 +3,7 @@
     uv run python -m tests.evals.run              # mock model: checks plumbing and grading, free
     uv run python -m tests.evals.run --live       # Claude API (ANTHROPIC_API_KEY), costs money
     uv run python -m tests.evals.run --live --content db --only en-olla-chat --json out.json
+    uv run python -m tests.evals.run --live --judge   # a second model grades each answer
 
 Exits with status 1 when accuracy is below --min-accuracy.
 """
@@ -23,22 +24,32 @@ from app.schemas.content import ResumeOut
 from app.services.chat import ChatModel
 from tests.evals.content import seed_cases, seed_resume
 from tests.evals.harness import (
+    CHAT_MODEL,
+    PRICES_PER_MTOK,
     Case,
     Graded,
+    JudgeSummary,
     Summary,
     load_cases,
     run_all,
     scripted_model,
     summarize,
+    summarize_judge,
 )
+from tests.evals.judge import ClaudeJudge, Judge
+
+
+def api_key() -> str:
+    key = get_settings().anthropic_api_key
+    if key is None:
+        raise SystemExit("Set ANTHROPIC_API_KEY (in backend/.env) to run the live evals.")
+    return key.get_secret_value()
 
 
 def live_model() -> ChatModel:
     settings = get_settings()
-    if settings.anthropic_api_key is None:
-        raise SystemExit("Set ANTHROPIC_API_KEY (in backend/.env) to run the live evals.")
     model = AnthropicChatModel(
-        settings.anthropic_api_key.get_secret_value(),
+        api_key(),
         settings.chat_model,
         settings.chat_max_tokens,
         settings.chat_timeout_seconds,
@@ -62,7 +73,9 @@ def print_report(results: Sequence[Graded], summary: Summary) -> None:
         )
         for failure in result.failures:
             print(f"      - {failure}")
-        if not result.passed:
+        for failure in result.judge_failures:
+            print(f"      ~ {failure}")
+        if not result.passed or result.judge_failures:
             print(f"      answer: {run.text[:300]!r}")
     print()
     print(f"Accuracy:            {summary.passed}/{summary.total} ({summary.accuracy:.0%})")
@@ -73,6 +86,16 @@ def print_report(results: Sequence[Graded], summary: Summary) -> None:
     print(f"Prompt cache hits:   {summary.cache_hit_ratio:.0%} of prompt tokens")
 
 
+def print_judge(judged: JudgeSummary, model: str) -> None:
+    print()
+    print(f"Judge ({model}):  {judged.passed_all}/{judged.judged} answers pass every criterion")
+    for criterion, rate in judged.pass_rate.items():
+        print(f"  {criterion:<13} {rate:.0%}")
+    if judged.errors:
+        print(f"  judge errors: {judged.errors}")
+    print(f"  judge cost:    ${judged.total_cost_usd:.4f}")
+
+
 def write_json(path: Path, results: Sequence[Graded], summary: Summary) -> None:
     payload = {
         "summary": asdict(summary) | {"accuracy": summary.accuracy},
@@ -81,6 +104,10 @@ def write_json(path: Path, results: Sequence[Graded], summary: Summary) -> None:
                 "id": r.run.case.id,
                 "passed": r.passed,
                 "failures": r.failures,
+                "judge": r.judgement.verdict.model_dump()
+                if r.judgement and r.judgement.verdict
+                else None,
+                "judge_failures": r.judge_failures,
                 "finish": r.run.finish,
                 "answer": r.run.text,
                 "latency_ms": round(r.run.latency_ms),
@@ -103,7 +130,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--only", nargs="*", default=[], help="case ids to run")
     parser.add_argument("--json", type=Path, help="write the full results to this file")
     parser.add_argument("--min-accuracy", type=float, default=0.9)
+    parser.add_argument("--judge", action="store_true", help="grade answers with a second model")
+    parser.add_argument("--judge-model", default=CHAT_MODEL, choices=sorted(PRICES_PER_MTOK))
     args = parser.parse_args(argv)
+    if args.judge and not args.live:
+        parser.error("--judge grades real answers: use it with --live")
 
     cases = [c for c in load_cases() if not args.only or c.id in args.only]
     resume_for: Callable[[Locale], ResumeOut] = (
@@ -117,9 +148,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             case, resume_for(case.lang), seed_cases(case.lang)
         )
 
-    results = run_all(cases, model_for, resume_for, seed_cases)
+    judge: Judge | None = (
+        ClaudeJudge.from_api_key(api_key(), args.judge_model) if args.judge else None
+    )
+    results = run_all(cases, model_for, resume_for, seed_cases, judge)
     summary = summarize(results)
     print_report(results, summary)
+    if judge is not None:
+        print_judge(summarize_judge(results, args.judge_model), args.judge_model)
     if args.json:
         write_json(args.json, results, summary)
     return 0 if summary.accuracy >= args.min_accuracy else 1

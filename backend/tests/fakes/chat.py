@@ -29,6 +29,9 @@ from app.services.chat_questions import AskedQuestion, QuestionFilter, QuestionP
 NOW = datetime(2026, 12, 21, 15, 0, tzinfo=UTC)
 
 
+SITE_URL = "https://ccldias.example"
+
+
 def resume(locale: Locale = Locale.EN) -> ResumeOut:
     return ResumeOut(
         locale=locale,
@@ -203,7 +206,7 @@ def chat_service(
             log=log if log is not None else MemoryQuestionLog(),
             ip_hasher=DailyIpHasher(lambda: b"test-secret"),
             clock=FixedClock(),
-            site_url="https://ccldias.example",
+            site_url=SITE_URL,
             new_token=lambda: FEEDBACK_TOKEN,
             cases=StaticCases(list(cases)),
             deny_list=StaticDenyList(list(deny_terms)),
