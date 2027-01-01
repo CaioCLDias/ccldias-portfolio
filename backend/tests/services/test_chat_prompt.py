@@ -69,3 +69,14 @@ def test_instructions_keep_cases_generic_and_technical() -> None:
 
 def test_instructions_cite_cases_by_title_not_slug() -> None:
     assert "never by slug" in instructions(Locale.EN)
+
+
+def test_experiences_reach_the_chat_most_recent_first_whatever_the_admin_order() -> None:
+    content = resume()
+    admin_order = content.model_copy(update={"experiences": content.experiences[::-1]})
+
+    text = render_context(admin_order, date(2027, 1, 1))
+
+    assert "## Experience (most recent first)" in text
+    assert text.index("Software Engineer at Acme") < text.index("Java Intern at Globex")
+    assert "Earliest role: Java Intern at Globex (2018-01 to 2019-01)." in text

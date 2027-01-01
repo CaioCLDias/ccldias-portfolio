@@ -133,8 +133,9 @@ def render_context(resume: ResumeOut, today: date, cases: Sequence[CaseOut] = ()
         f"About:\n{profile.about}",
         _contact_line(resume),
         "",
-        f"## {SECTION_TITLES['experience']}",
-        *(_experience_line(e) for e in resume.experiences),
+        f"## {SECTION_TITLES['experience']} (most recent first)",
+        *(_experience_line(e) for e in _most_recent_first(resume.experiences)),
+        *_earliest_role(resume.experiences),
         "",
         f"## {SECTION_TITLES['projects']}",
         *(_project_line(p) for p in resume.projects),
@@ -174,6 +175,19 @@ def _links(linkedin: str | None, github: str | None) -> Iterable[tuple[str, str]
 
 def _period(start: date, end: date | None) -> str:
     return f"{start:%Y-%m} to {f'{end:%Y-%m}' if end else 'present'}"
+
+
+def _most_recent_first(experiences: Sequence[ExperienceOut]) -> list[ExperienceOut]:
+    """The admin orders the public page; the chat needs a chronology it can rely on."""
+    return sorted(experiences, key=lambda e: e.start_date, reverse=True)
+
+
+def _earliest_role(experiences: Sequence[ExperienceOut]) -> list[str]:
+    if not experiences:
+        return []
+    first = min(experiences, key=lambda e: e.start_date)
+    period = _period(first.start_date, first.end_date)
+    return [f"Earliest role: {first.title} at {first.company} ({period})."]
 
 
 def _experience_line(e: ExperienceOut) -> str:
